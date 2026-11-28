@@ -49,7 +49,7 @@ export function InvestmentRedemptionModalContent({
       ) : (
         <>
           <div className="rounded-lg border border-[#cce9de] bg-[#f2faf7] p-4">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#168267]">
+            <label className="text-xs font-bold uppercase tracking-wider text-[#168267]">
               Valor do resgate
             </label>
             <CurrencyInput
@@ -84,7 +84,7 @@ export function InvestmentRedemptionModalContent({
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Escolha o investimento
               </p>
-              <span className="text-xs font-bold text-[#5d55dd]">
+              <span className="text-xs font-bold text-[#3767e8]">
                 {displayValue(netInvestments)} investidos
               </span>
             </div>
@@ -128,7 +128,7 @@ export function InvestmentRedemptionModalContent({
                       <span className="block font-mono text-sm font-bold text-[#168267]">
                         {displayValue(investment.remainingAmount)}
                       </span>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                         restante
                       </span>
                     </div>

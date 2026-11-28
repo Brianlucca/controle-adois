@@ -1,10 +1,10 @@
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
+  CircleAlert,
   Eye,
   EyeOff,
-  TrendingUp,
+  WalletCards,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
@@ -35,104 +35,76 @@ export function TransactionsSummaryCards({
     hideValues ? "••••••" : formatCurrency(value);
 
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.8fr_1fr_1fr_1fr]">
-      <div className="relative overflow-hidden rounded-2xl border border-[#e3e1e4] bg-white p-5 shadow-[0_12px_30px_-26px_rgba(34,30,52,.45)] md:col-span-2 xl:col-span-1">
-        <button
-          type="button"
-          aria-label={hideValues ? "Mostrar valores" : "Ocultar valores"}
-          onClick={onToggleHideValues}
-          className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-xl border border-[#e3e1e4] bg-[#faf9fb] text-[#62646c] transition hover:border-[#cbc8d0] hover:bg-white"
-        >
-          {hideValues ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
-        <div className="flex items-center gap-2">
-          <p className="text-xs font-bold uppercase tracking-[.12em] text-[#747780]">
-            Patrimônio real
-          </p>
-          <span className="rounded-md bg-[#f2f1f4] px-2 py-1 text-[9px] font-semibold text-[#757780]">
-            Hoje
-          </span>
-        </div>
-        <h3
-          className={`mt-3 text-3xl font-black tracking-[-.04em] ${totalAssets >= 0 ? "text-[#202127]" : "text-[#c9564b]"}`}
-        >
-          {displayValue(totalAssets)}
-        </h3>
-        <div className="mt-5 border-t border-[#ebe9ec] pt-4">
-          <div className="grid grid-cols-2 gap-5">
-            <Value label="Disponível" value={displayValue(balance)} />
-            <Value
-              label="Investido"
-              value={displayValue(netInvestments)}
-              accent
-            />
+    <section
+      aria-label="Resumo financeiro do período"
+      className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+    >
+      <article className="relative overflow-hidden rounded-[20px] border border-[#dbe4fb] bg-[linear-gradient(145deg,#eef3ff_0%,#ffffff_68%)] p-5 shadow-[0_18px_45px_-38px_rgba(44,79,165,.45)]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-sm font-semibold text-[#506078]">
+              <WalletCards size={17} className="text-[#3767e8]" />
+              Saldo disponível
+            </p>
+            <p className="mt-3 text-[1.7rem] font-extrabold tracking-[-.04em] text-[#132743]">
+              {displayValue(balance)}
+            </p>
           </div>
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#f5f4f7] px-3 py-3">
-            <div>
-              <p className="text-[9px] font-bold uppercase tracking-wider text-[#8b8d95]">
-                Previsão do ciclo
-              </p>
-              <p className="mt-0.5 text-[10px] text-[#a0a2a9]">
-                Após entradas e contas previstas
-              </p>
-            </div>
-            <b
-              className={`shrink-0 text-sm ${projectedBalance >= 0 ? "text-[#635bff]" : "text-[#c9564b]"}`}
-            >
-              {displayValue(projectedBalance)}
-            </b>
-          </div>
+          <button
+            type="button"
+            aria-label={hideValues ? "Mostrar valores" : "Ocultar valores"}
+            onClick={onToggleHideValues}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#d9e2f2] bg-white text-[#66758c] transition hover:border-[#b9c8e4] hover:text-[#2854cf] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3767e8]/25"
+          >
+            {hideValues ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
         </div>
-      </div>
-      <Summary
+        <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#dfe6f2] pt-4">
+          <SmallValue label="Patrimônio" value={displayValue(totalAssets)} />
+          <SmallValue label="Saldo previsto" value={displayValue(projectedBalance)} />
+        </div>
+        <p className="mt-3 text-xs text-[#8490a2]">
+          {netInvestments > 0
+            ? `${displayValue(netInvestments)} em investimentos`
+            : "Saldos das contas do espaço"}
+        </p>
+      </article>
+
+      <Metric
         icon={ArrowUp}
-        label="Receitas"
+        label="Entradas"
         value={displayValue(income)}
         description="Recebidas no período"
-        tone="green"
+        tone="positive"
       />
-      <Summary
+      <Metric
         icon={ArrowDown}
-        label="Despesas"
+        label="Saídas"
         value={displayValue(expense)}
         description="Pagas no período"
-        tone="red"
+        tone="negative"
       />
-      <Summary
-        icon={AlertTriangle}
-        label="Pendente"
+      <Metric
+        icon={CircleAlert}
+        label="A pagar"
         value={displayValue(pendingExpense)}
-        description="Contas a pagar"
-        tone="amber"
+        description="Compromissos pendentes"
+        tone="warning"
       />
-    </div>
+    </section>
   );
 }
 
-function Value({
-  label,
-  value,
-  accent = false,
-}: {
-  label: string;
-  value: string;
-  accent?: boolean;
-}) {
+function SmallValue({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-[#93959c]">
-        {accent && <TrendingUp size={11} />} {label}
-      </p>
-      <p
-        className={`mt-1 truncate text-sm font-bold ${accent ? "text-[#635bff]" : "text-[#292a30]"}`}
-      >
-        {value}
-      </p>
+      <p className="text-xs font-medium text-[#7b8799]">{label}</p>
+      <p className="mt-1 truncate text-sm font-bold text-[#243750]">{value}</p>
     </div>
   );
 }
 
-function Summary({
+function Metric({
   icon: Icon,
   label,
   value,
@@ -143,31 +115,36 @@ function Summary({
   label: string;
   value: string;
   description: string;
-  tone: "green" | "red" | "amber";
+  tone: "positive" | "negative" | "warning";
 }) {
-  const colors = {
-    green: "bg-[#e9f8f2] text-[#168267]",
-    red: "bg-[#fff0ed] text-[#d15b4f]",
-    amber: "bg-[#fff6e7] text-[#c88628]",
+  const tones = {
+    positive: {
+      icon: "bg-[#eaf7f2] text-[#168267]",
+      rule: "bg-[#22a77d]",
+    },
+    negative: {
+      icon: "bg-[#fff1ee] text-[#c95549]",
+      rule: "bg-[#e6796e]",
+    },
+    warning: {
+      icon: "bg-[#fff6e7] text-[#b87516]",
+      rule: "bg-[#e6ad48]",
+    },
   };
+
   return (
-    <div className="flex min-h-[190px] flex-col rounded-2xl border border-[#e5e3e4] bg-white p-5 transition hover:-translate-y-px hover:border-[#cfccd3]">
-      <div className="flex items-start justify-between">
-        <span className={`rounded-xl p-2.5 ${colors[tone]}`}>
-          <Icon size={19} />
-        </span>
-        <span
-          className={`rounded-lg px-2 py-1 text-[10px] font-bold ${colors[tone]}`}
-        >
-          {label}
+    <article className="relative overflow-hidden rounded-[20px] border border-[#e2e7ef] bg-white p-5 shadow-[0_18px_45px_-40px_rgba(15,31,54,.4)]">
+      <span className={`absolute inset-x-0 top-0 h-[3px] ${tones[tone].rule}`} />
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-[#506078]">{label}</p>
+        <span className={`grid h-9 w-9 place-items-center rounded-xl ${tones[tone].icon}`}>
+          <Icon size={17} />
         </span>
       </div>
-      <div className="mt-auto pt-7">
-        <h3 className="text-2xl font-black tracking-[-.03em] text-[#202127]">
-          {value}
-        </h3>
-        <p className="mt-1 text-sm text-[#8a8d95]">{description}</p>
-      </div>
-    </div>
+      <p className="mt-5 truncate text-2xl font-extrabold tracking-[-.035em] text-[#132743]">
+        {value}
+      </p>
+      <p className="mt-1.5 text-sm text-[#7b8799]">{description}</p>
+    </article>
   );
 }

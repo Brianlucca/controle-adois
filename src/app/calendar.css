@@ -34,10 +34,10 @@
   text-decoration: none !important;
 }
 .fc-day-today .fc-daygrid-day-number {
-  background: #635bff;
+  background: #3767e8;
   color: #fff;
   font-weight: 750;
-  box-shadow: 0 7px 18px -9px #635bff;
+  box-shadow: 0 7px 18px -9px #3767e8;
 }
 .fc-daygrid-event {
   border-radius: 6px !important;

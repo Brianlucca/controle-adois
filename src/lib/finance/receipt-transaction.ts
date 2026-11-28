@@ -40,7 +40,6 @@ export function buildTransactionFromReceipt(
     type: "expense",
     status: defaults.status || "paid",
     dueDate: receipt.purchasedAt || getLocalDateKey(new Date()),
-    pixCode: "",
     barCode: "",
     observation: itemLines
       ? `Itens extraidos da nota fiscal:\n${itemLines}`

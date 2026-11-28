@@ -382,7 +382,7 @@ const keywordIcons: Array<{ keys: string[]; icon: any; color: string }> = [
       "prestacao casa",
     ],
     icon: Home,
-    color: "bg-violet-500/10 text-violet-400",
+    color: "bg-teal-600/10 text-teal-500",
   },
   {
     keys: [
@@ -561,7 +561,7 @@ const keywordIcons: Array<{ keys: string[]; icon: any; color: string }> = [
   {
     keys: ["cartao", "cartao credito", "anuidade", "limite"],
     icon: WalletCards,
-    color: "bg-indigo-500/10 text-indigo-400",
+    color: "bg-teal-600/10 text-teal-500",
   },
   {
     keys: [
@@ -639,7 +639,7 @@ const keywordIcons: Array<{ keys: string[]; icon: any; color: string }> = [
       "idioma",
     ],
     icon: BookOpen,
-    color: "bg-indigo-500/10 text-indigo-400",
+    color: "bg-teal-600/10 text-teal-500",
   },
   {
     keys: ["cinema", "filme", "teatro"],
@@ -743,7 +743,7 @@ const keywordIcons: Array<{ keys: string[]; icon: any; color: string }> = [
       "consultoria",
     ],
     icon: BriefcaseBusiness,
-    color: "bg-indigo-500/10 text-indigo-400",
+    color: "bg-teal-600/10 text-teal-500",
   },
 ];
 
@@ -823,7 +823,7 @@ export function BrandIcon({
         "rounded-full flex items-center justify-center shrink-0",
         type === "income"
           ? "bg-emerald-500/10 text-emerald-500"
-          : "bg-indigo-500/10 text-indigo-400",
+          : "bg-[#eef3ff] text-[#3767e8]",
         className,
       )}
     >

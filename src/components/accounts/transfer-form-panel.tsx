@@ -81,7 +81,7 @@ export function TransferFormPanel({
       <div className="app-card-header">
         <div>
           <h2 className="flex items-center gap-2">
-            <ArrowRightLeft size={17} className="text-[#635bff]" /> Transferir
+            <ArrowRightLeft size={17} className="text-[#3767e8]" /> Transferir
           </h2>
           <p>Mova dinheiro sem criar receita ou despesa.</p>
         </div>
@@ -100,7 +100,7 @@ export function TransferFormPanel({
             type="button"
             aria-label="Inverter contas"
             onClick={swapAccounts}
-            className="mb-0.5 grid h-10 w-10 place-items-center rounded-xl border border-[#dedce1] bg-white text-[#635bff] transition hover:bg-[#f0efff]"
+            className="mb-0.5 grid h-10 w-10 place-items-center rounded-xl border border-[#dedce1] bg-white text-[#3767e8] transition hover:bg-[#f1f5ff]"
           >
             <ArrowDown size={17} className="md:rotate-[-90deg]" />
           </button>
@@ -116,7 +116,7 @@ export function TransferFormPanel({
 
         <div className="grid gap-3 md:grid-cols-3">
           <label className="space-y-1.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#858790]">
+            <span className="block text-xs font-bold uppercase tracking-[.1em] text-[#65738a]">
               Valor
             </span>
             <CurrencyInput
@@ -129,7 +129,7 @@ export function TransferFormPanel({
             />
           </label>
           <label className="space-y-1.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#858790]">
+            <span className="block text-xs font-bold uppercase tracking-[.1em] text-[#65738a]">
               Data
             </span>
             <Input
@@ -140,7 +140,7 @@ export function TransferFormPanel({
             />
           </label>
           <label className="space-y-1.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#858790]">
+            <span className="block text-xs font-bold uppercase tracking-[.1em] text-[#65738a]">
               Descrição
             </span>
             <Input
@@ -179,7 +179,7 @@ export function TransferFormPanel({
         <Button
           type="submit"
           disabled={saving || !sourceAccountId || !destinationAccountId || !amount}
-          className="bg-[#635bff] text-white hover:bg-[#544ce0]"
+          className="bg-[#3767e8] text-white hover:bg-[#2854cf]"
         >
           {saving && <Loader2 size={16} className="mr-2 animate-spin" />}
           Confirmar transferência
@@ -206,14 +206,14 @@ function AccountSelect({
 }) {
   return (
     <label className="space-y-1.5">
-      <span className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#858790]">
+      <span className="block text-xs font-bold uppercase tracking-[.1em] text-[#65738a]">
         {label}
       </span>
       <select
         required
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/15"
+        className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/15"
       >
         <option value="">Selecione uma conta</option>
         {accounts

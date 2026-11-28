@@ -8,7 +8,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-2xl border border-[#e6e4e5] bg-white text-[#25262c] shadow-[0_8px_30px_-24px_rgba(31,29,43,.3)]",
+      "rounded-2xl border border-[#e2e7ef] bg-white text-[#0f1f36] shadow-[0_18px_42px_-36px_rgba(15,31,54,.28)]",
       className,
     )}
     {...props}
@@ -34,7 +34,7 @@ const CardTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h3
     ref={ref}
-    className={cn("text-base font-bold leading-none text-[#27282e]", className)}
+    className={cn("text-base font-bold leading-none text-[#0f1f36]", className)}
     {...props}
   />
 ));
@@ -44,7 +44,7 @@ const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn("text-sm text-[#7d8088]", className)} {...props} />
+  <p ref={ref} className={cn("text-sm text-[#68758a]", className)} {...props} />
 ));
 CardDescription.displayName = "CardDescription";
 

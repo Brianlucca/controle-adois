@@ -20,6 +20,7 @@ import type {
   WorkspaceListItem,
   WorkspaceMember,
 } from "@/components/workspace/types";
+import { useWorkspace } from "@/contexts/workspace-context";
 
 type CurrentUser = {
   uid: string;
@@ -27,6 +28,7 @@ type CurrentUser = {
 };
 
 export function useWorkspaceManagement() {
+  const { activeWorkspace, setActiveWorkspace } = useWorkspace();
   const [activeData, setActiveData] = useState<WorkspaceDetails | null>(null);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [myWorkspaces, setMyWorkspaces] = useState<WorkspaceListItem[]>([]);
@@ -154,14 +156,20 @@ export function useWorkspaceManagement() {
     setSavingSettings(true);
     try {
       const nextBudget = Number(editBudget);
+      if (!Number.isFinite(nextBudget) || nextBudget < 100) {
+        alert("Informe uma meta de gastos de pelo menos R$ 100.");
+        return;
+      }
 
       if (editName !== activeData.name) {
-        await updateWorkspaceName(currentUser.uid, editName);
+        const nameResult = await updateWorkspaceName(currentUser.uid, editName);
+        if (!nameResult.success) throw new Error(nameResult.error);
       }
       if (nextBudget !== activeData.budgetLimit) {
-        await updateWorkspaceSettings(currentUser.uid, {
+        const budgetResult = await updateWorkspaceSettings(currentUser.uid, {
           budgetLimit: nextBudget,
         });
+        if (!budgetResult.success) throw new Error(budgetResult.error);
       }
 
       setActiveData((previous) =>
@@ -169,9 +177,16 @@ export function useWorkspaceManagement() {
           ? { ...previous, name: editName, budgetLimit: nextBudget }
           : previous
       );
-      alert("Configurações salvas.");
-    } catch {
-      alert("Erro ao salvar.");
+      if (activeWorkspace?.id === activeData.id) {
+        await setActiveWorkspace({
+          ...activeWorkspace,
+          name: editName.trim(),
+          budgetLimit: nextBudget,
+        });
+      }
+      alert("Preferências salvas e painéis atualizados.");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Erro ao salvar.");
     } finally {
       setSavingSettings(false);
     }

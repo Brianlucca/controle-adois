@@ -24,46 +24,70 @@ export function WorkspaceSettingsCard({
   onSave,
 }: WorkspaceSettingsCardProps) {
   return (
-    <Card className="border-white/5 bg-[#1A1D24]">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base text-white">
-          <Settings size={18} className="text-indigo-400" />
-          Preferências
+    <Card className="overflow-hidden border-[#dfe5ee] bg-white shadow-[0_12px_30px_rgba(16,37,64,0.04)]">
+      <CardHeader className="pb-4">
+        <CardTitle className="flex items-center gap-2 text-base text-[#102540]">
+          <Settings size={19} className="text-[#2f66e8]" />
+          Preferências do espaço
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-3 md:flex-row md:items-end">
-          <div className="w-full flex-1 space-y-2">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Nome de Exibição
-            </label>
-            <Input
-              value={name}
-              onChange={(event) => onNameChange(event.target.value)}
-              className="h-11 border-[#dedce1] bg-white text-[#292a30]"
-            />
+      <CardContent className="pt-0">
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave();
+          }}
+        >
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+            <div className="space-y-2">
+              <label htmlFor="workspace-display-name" className="text-sm font-bold text-[#46566d]">
+                Nome de exibição
+              </label>
+              <Input
+                id="workspace-display-name"
+                value={name}
+                onChange={(event) => onNameChange(event.target.value)}
+                className="h-12 border-[#d8e0eb] bg-white text-[#102540]"
+                disabled={saving}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor="workspace-spending-goal"
+                className="flex items-center gap-2 text-sm font-bold text-[#46566d]"
+              >
+                <Target size={16} className="text-[#2f66e8]" />
+                Meta de gastos do ciclo
+              </label>
+              <CurrencyInput
+                id="workspace-spending-goal"
+                value={budget}
+                onValueChange={onBudgetChange}
+                className="h-12 border-[#d8e0eb] bg-white font-mono text-[#102540]"
+                disabled={saving}
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={saving}
+              className="h-12 w-full rounded-xl bg-[#2f66e8] px-6 font-bold text-white shadow-[0_10px_24px_rgba(47,102,232,0.2)] hover:bg-[#2456cb] lg:w-auto lg:min-w-44"
+            >
+              {saving ? (
+                <Loader2 size={18} className="mr-2 animate-spin" />
+              ) : (
+                <Save size={18} className="mr-2" />
+              )}
+              {saving ? "Salvando..." : "Salvar alterações"}
+            </Button>
           </div>
 
-          <div className="w-full flex-1 space-y-2">
-            <label className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              <Target size={14} />
-              Meta de Gastos (R$)
-            </label>
-            <CurrencyInput
-              value={budget}
-              onValueChange={onBudgetChange}
-              className="h-11 border-[#dedce1] bg-white font-mono text-[#292a30]"
-            />
-          </div>
-
-          <Button
-            onClick={onSave}
-            disabled={saving}
-            className="h-11 w-full rounded-lg bg-indigo-600 px-6 hover:bg-indigo-700 md:w-auto"
-          >
-            {saving ? <Loader2 className="animate-spin" /> : <Save size={20} />}
-          </Button>
-        </div>
+          <p className="text-sm leading-6 text-[#748096]">
+            A meta alimenta os alertas, gráficos e a projeção de gastos do nosso espaço.
+          </p>
+        </form>
       </CardContent>
     </Card>
   );

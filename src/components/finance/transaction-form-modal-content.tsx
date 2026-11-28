@@ -1,18 +1,19 @@
 import { Dispatch, FormEvent, SetStateAction } from "react";
 import {
-  ArrowDownCircle,
-  ArrowUpCircle,
+  ChevronDown,
+  CircleDollarSign,
   Plus,
+  ReceiptText,
   Repeat2,
   Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BankBrandIcon } from "@/components/accounts/bank-brand-icon";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ExpenseAllocationFields } from "@/components/finance/expense-allocation-fields";
 import type { WorkspaceParticipant } from "@/contexts/workspace-context";
-import { addMonthsToDateKey } from "@/lib/finance/date";
+import { addMonthsToDateKey, getLocalDateKey } from "@/lib/finance/date";
 import type { FinancialAccountOption } from "@/lib/finance/account-types";
 import { TransactionFormData, TransactionStatus } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
@@ -42,9 +43,34 @@ export function TransactionFormModalContent({
     onFormDataChange((current) => ({ ...current, ...patch }));
   };
 
+  const selectAccount = (accountId: string) => {
+    const account = accountOptions.find((option) => option.id === accountId);
+    const currentUserId =
+      participants.find((participant) => participant.isCurrentUser)?.userId ||
+      participants[0]?.userId ||
+      "";
+    updateForm({
+      accountId,
+      fundingSource: account?.ownership === "joint" ? "joint" : "participant",
+      paidByUserId:
+        account?.ownership === "joint"
+          ? undefined
+          : account?.ownerUserId || formData.paidByUserId || currentUserId,
+    });
+  };
+
   return (
-    <form onSubmit={onSubmit} className="space-y-4 pb-2 text-[#2b2c31]">
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#e2e0e3] bg-[#f5f4f6] p-1.5">
+    <form
+      onSubmit={onSubmit}
+      onKeyDown={(event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.requestSubmit();
+        }
+      }}
+      className="space-y-3 text-[#0f1f36]"
+    >
+      <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#e2e7ef] bg-[#f1f4f9] p-1.5" aria-label="Tipo da movimentação">
         <button
           type="button"
           onClick={() =>
@@ -54,54 +80,49 @@ export function TransactionFormModalContent({
               recurrenceMonths: 12,
             })
           }
-          className={`inline-flex h-12 items-center justify-center gap-2 rounded-md text-sm font-bold transition-all ${
+          className={`inline-flex h-11 items-center justify-center gap-2 rounded-md text-sm font-bold transition-all ${
             formData.type === "income"
-              ? "bg-white text-[#168267] shadow-sm ring-1 ring-[#cdebe0]"
-              : "text-[#92949b] hover:bg-white/60 hover:text-[#4b4d54]"
+              ? "bg-white text-[#187653] shadow-sm ring-1 ring-[#c9dfd8]"
+              : "text-[#718096] hover:bg-white/60 hover:text-[#31443b]"
           }`}
         >
-          <ArrowUpCircle size={17} />
+          <CircleDollarSign size={17} />
           Entrada
         </button>
         <button
           type="button"
           onClick={() => updateForm({ type: "expense" })}
-          className={`inline-flex h-12 items-center justify-center gap-2 rounded-md text-sm font-bold transition-all ${
+          className={`inline-flex h-11 items-center justify-center gap-2 rounded-md text-sm font-bold transition-all ${
             formData.type === "expense"
-              ? "bg-white text-[#cb554a] shadow-sm ring-1 ring-[#f2d0cb]"
-              : "text-[#92949b] hover:bg-white/60 hover:text-[#4b4d54]"
+              ? "bg-white text-[#bd4f43] shadow-sm ring-1 ring-[#f0d2cc]"
+              : "text-[#718096] hover:bg-white/60 hover:text-[#31443b]"
           }`}
         >
-          <ArrowDownCircle size={17} />
+          <ReceiptText size={17} />
           Saída
         </button>
       </div>
 
-      <div
-        className={`rounded-lg border p-4 ${
-          formData.type === "income"
-            ? "border-[#cce9de] bg-[#f2faf7]"
-            : "border-[#f0d3cf] bg-[#fff8f6]"
-        }`}
-      >
+      <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-[1.2fr_0.8fr]">
           <label className="space-y-1.5">
-            <span className="block pl-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="block text-xs font-semibold text-[#5e6c80]">
               Descrição
             </span>
             <Input
-              placeholder="Ex: Mercado, Salario..."
+              autoFocus
+              placeholder="Ex.: Mercado do bairro"
               value={formData.description}
               onChange={(event) =>
                 updateForm({ description: event.target.value })
               }
               required
-              className="h-12 rounded-xl border-[#dedce1] bg-white text-base text-[#292a30]"
+              className="h-11 bg-white text-base"
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="block pl-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="block text-xs font-semibold text-[#5e6c80]">
               Valor
             </span>
             <CurrencyInput
@@ -109,14 +130,32 @@ export function TransactionFormModalContent({
               value={formData.amount}
               onValueChange={(amount) => updateForm({ amount })}
               required
-              className="h-12 rounded-xl border-[#dedce1] bg-white font-mono text-lg font-bold text-[#292a30]"
+              className="h-11 bg-white font-mono text-lg font-bold text-[#0f1f36]"
             />
           </label>
         </div>
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-wrap gap-2" aria-label="Categorias rápidas">
+          {categories.slice(1, 7).map((category) => (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={formData.category === category}
+              onClick={() => updateForm({ category })}
+              className={`h-8 rounded-xl border px-3 text-xs font-bold transition ${
+                formData.category === category
+                  ? "border-[#2f66e8] bg-[#eaf0ff] text-[#2456cb]"
+                  : "border-[#dfe5ee] bg-white text-[#65738a] hover:border-[#b8c6d8]"
+              }`}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1.5">
-            <span className="block pl-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="block text-xs font-semibold text-[#5e6c80]">
               Data
             </span>
             <Input
@@ -129,16 +168,33 @@ export function TransactionFormModalContent({
                 });
               }}
               required
-              className="h-12 rounded-xl border-[#dedce1] bg-white text-[#292a30]"
+              className="h-11 bg-white"
             />
+            <div className="flex gap-1.5 pt-1">
+              {[0, 1].map((offset) => {
+                const date = new Date();
+                date.setDate(date.getDate() + offset);
+                const value = getLocalDateKey(date);
+                return (
+                  <button
+                    key={offset}
+                    type="button"
+                    onClick={() => updateForm({ dueDate: value })}
+                    className="rounded-lg bg-[#f1f4f8] px-2.5 py-1 text-xs font-semibold text-[#65738a] hover:bg-[#eaf0ff] hover:text-[#2456cb]"
+                  >
+                    {offset === 0 ? "Hoje" : "Amanhã"}
+                  </button>
+                );
+              })}
+            </div>
           </label>
 
           <label className="space-y-1.5">
-            <span className="block pl-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="block text-xs font-semibold text-[#5e6c80]">
               Categoria
             </span>
             <select
-              className="h-12 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm text-[#292a30] outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/15"
+              className="h-11 w-full rounded-xl border border-[#d9e0ea] bg-white px-3 text-sm text-[#0f1f36] outline-none focus:border-[#3767e8] focus:ring-2 focus:ring-[#3767e8]/15"
               value={formData.category}
               onChange={(event) => updateForm({ category: event.target.value })}
             >
@@ -148,50 +204,56 @@ export function TransactionFormModalContent({
             </select>
           </label>
 
-          <label className="space-y-1.5">
-            <span className="block pl-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <div className="space-y-1.5">
+            <span className="block text-xs font-semibold text-[#5e6c80]">
               Conta
             </span>
-            <select
-              className="h-12 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm text-[#292a30] outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/15"
-              value={formData.accountId || ""}
-              onChange={(event) => {
-                const accountId = event.target.value;
-                const account = accountOptions.find(
-                  (option) => option.id === accountId,
-                );
-                const currentUserId =
-                  participants.find((participant) => participant.isCurrentUser)
-                    ?.userId || participants[0]?.userId || "";
-                updateForm({
-                  accountId,
-                  fundingSource:
-                    account?.ownership === "joint" ? "joint" : "participant",
-                  paidByUserId:
-                    account?.ownership === "joint"
-                      ? undefined
-                      : account?.ownerUserId ||
-                        formData.paidByUserId ||
-                        currentUserId,
-                });
-              }}
-            >
-              <option value="">Sem conta vinculada</option>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Conta da movimentação">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!formData.accountId}
+                onClick={() => selectAccount("")}
+                className={`flex h-11 items-center rounded-xl border px-3 text-xs font-bold transition ${
+                  !formData.accountId
+                    ? "border-[#2f66e8] bg-[#eaf0ff] text-[#2456cb]"
+                    : "border-[#d9e0ea] bg-white text-[#65738a]"
+                }`}
+              >
+                Sem conta
+              </button>
               {accountOptions.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                  {account.institutionName ? ` · ${account.institutionName}` : ""}
-                </option>
+                <button
+                  key={account.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={formData.accountId === account.id}
+                  onClick={() => selectAccount(account.id)}
+                  className={`flex h-11 min-w-0 items-center gap-2 rounded-xl border pr-3 text-left transition ${
+                    formData.accountId === account.id
+                      ? "border-[#2f66e8] bg-[#f5f8ff]"
+                      : "border-[#d9e0ea] bg-white hover:border-[#b8c6d8]"
+                  }`}
+                >
+                  <BankBrandIcon
+                    institutionName={account.institutionName}
+                    type={account.type}
+                    className="h-9 w-9 rounded-lg"
+                  />
+                  <span className="max-w-28 truncate text-xs font-bold text-[#102540]">
+                    {account.name}
+                  </span>
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </div>
 
           <label className="space-y-1.5">
-            <span className="block pl-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="block text-xs font-semibold text-[#5e6c80]">
               Status
             </span>
             <select
-              className="h-12 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm text-[#292a30] outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/15"
+              className="h-11 w-full rounded-xl border border-[#d9e0ea] bg-white px-3 text-sm text-[#0f1f36] outline-none focus:border-[#3767e8] focus:ring-2 focus:ring-[#3767e8]/15"
               value={formData.status}
               onChange={(event) => {
                 const status = event.target.value as TransactionStatus;
@@ -205,137 +267,150 @@ export function TransactionFormModalContent({
                 {formData.type === "income" ? "A receber" : "A pagar"}
               </option>
             </select>
-            <span className="block pl-1 text-[11px] leading-4 text-[#858891]">
-              Valores marcados como pagos ou recebidos alteram o saldo da conta,
-              mesmo antes da data informada.
-            </span>
           </label>
         </div>
       </div>
 
       {formData.type === "expense" && (
-        <div className="space-y-4 rounded-xl border border-[#e3e1e4] bg-[#faf9fb] p-4">
-          <ExpenseAllocationFields
-            formData={formData}
-            participants={participants}
-            accountOptions={accountOptions}
-            onChange={updateForm}
-          />
+        <div className="border-t border-[#e2e7ef] pt-3">
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-1 py-2 text-sm font-bold text-[#3767e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3767e8]/20">
+              Mais opções
+              <span className="flex items-center gap-2 text-sm font-normal text-[#718096]">
+                {formData.isRecurrent ? "Recorrente" : "Boleto e observação"}
+                <ChevronDown
+                  size={18}
+                  className="text-[#3767e8] transition-transform group-open:rotate-180"
+                />
+              </span>
+            </summary>
 
-          <button
-            type="button"
-            onClick={() => updateForm({ isRecurrent: !formData.isRecurrent })}
-            className={`flex w-full flex-col gap-3 rounded-lg border p-3 text-left transition-all sm:flex-row sm:items-center sm:justify-between ${
-              formData.isRecurrent
-                ? "border-[#c9c5ff] bg-[#f1efff]"
-                : "border-[#e3e1e4] bg-white hover:border-[#cbc8d0]"
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+            <div className="mt-3 space-y-4 rounded-xl bg-[#f7f9fc] p-4">
+              <button
+                type="button"
+                onClick={() => updateForm({ isRecurrent: !formData.isRecurrent })}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl border bg-white p-3 text-left transition ${
                   formData.isRecurrent
-                    ? "bg-indigo-500 text-white"
-                    : "bg-[#f2f1f4] text-[#888a92]"
+                    ? "border-[#b9c9f8]"
+                    : "border-[#d9e0ea] hover:border-[#b7c3d4]"
                 }`}
               >
-                <Repeat2 size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-[#292a30]">
-                  Repetir mensalmente
-                </span>
-                <span className="block text-xs text-[#858891]">
-                  Cria lançamentos mensais a partir desta data.
-                </span>
-              </span>
-            </span>
-
-            <span
-              className={`w-fit rounded-md px-3 py-1 text-xs font-bold ${
-                formData.isRecurrent
-                  ? "bg-indigo-500 text-white"
-                  : "bg-[#f2f1f4] text-[#858891]"
-              }`}
-            >
-              {formData.isRecurrent ? "Ativado" : "Desativado"}
-            </span>
-          </button>
-
-          {formData.isRecurrent && (
-            <div className="rounded-lg border border-[#d7d2ff] bg-[#f3f1ff] p-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-                <label>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5d55dd]">
-                    Quantidade de meses
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={formData.recurrenceMonths}
-                    onChange={(event) =>
-                      updateForm({
-                        recurrenceMonths: Number(event.target.value),
-                      })
-                    }
-                    className="mt-1 h-11 w-full rounded-xl border border-[#cbc7fa] bg-white px-3 text-sm text-[#292a30] outline-none focus:ring-2 focus:ring-[#635bff]/15 sm:w-44"
-                  />
-                </label>
-                <div className="text-xs text-[#716bb8]">
-                  Serão criados {formData.recurrenceMonths} lançamentos.
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {Array.from({
-                  length: Math.min(4, formData.recurrenceMonths),
-                }).map((_, index) => (
+                <span className="flex min-w-0 items-center gap-3">
                   <span
-                    key={index}
-                    className="rounded-md bg-white px-2.5 py-1 text-[11px] font-bold text-[#635bff]"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                      formData.isRecurrent
+                        ? "bg-[#3767e8] text-white"
+                        : "bg-[#edf1f6] text-[#68758a]"
+                    }`}
                   >
-                    {formatDate(addMonthsToDateKey(formData.dueDate, index))}
+                    <Repeat2 size={17} />
                   </span>
-                ))}
-                {formData.recurrenceMonths > 4 && (
-                  <span className="rounded-md bg-white px-2.5 py-1 text-[11px] font-bold text-[#635bff]">
-                    +{formData.recurrenceMonths - 4}
+                  <span>
+                    <span className="block text-sm font-bold text-[#132743]">
+                      Repetir mensalmente
+                    </span>
+                    <span className="block text-sm text-[#718096]">
+                      Cria os próximos lançamentos.
+                    </span>
                   </span>
-                )}
-              </div>
-            </div>
-          )}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-sm font-bold ${
+                    formData.isRecurrent
+                      ? "bg-[#eef3ff] text-[#2854cf]"
+                      : "bg-[#edf1f6] text-[#718096]"
+                  }`}
+                >
+                  {formData.isRecurrent ? "Sim" : "Não"}
+                </span>
+              </button>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Input
-              placeholder="Código Pix (Copia e Cola)"
-              value={formData.pixCode}
-              onChange={(event) => updateForm({ pixCode: event.target.value })}
-              className="h-12 rounded-xl border-[#dedce1] bg-white font-mono text-xs text-[#292a30]"
-            />
-            <Input
-              placeholder="Código de barras (boleto)"
-              value={formData.barCode}
-              onChange={(event) => updateForm({ barCode: event.target.value })}
-              className="h-12 rounded-xl border-[#dedce1] bg-white font-mono text-xs text-[#292a30]"
-            />
-          </div>
-          <Textarea
-            placeholder="Observações opcionais..."
-            value={formData.observation}
-            onChange={(event) =>
-              updateForm({ observation: event.target.value })
-            }
-            className="min-h-[96px] rounded-xl border-[#dedce1] bg-white text-[#292a30]"
-          />
+              {formData.isRecurrent && (
+                <div className="rounded-xl border border-[#d7e2ff] bg-[#eef3ff] p-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[180px_1fr] sm:items-end">
+                    <label>
+                      <span className="text-sm font-semibold text-[#5e6c80]">
+                        Número de lançamentos
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={formData.recurrenceMonths}
+                        onChange={(event) =>
+                          updateForm({ recurrenceMonths: Number(event.target.value) })
+                        }
+                        className="mt-1.5 h-11 w-full rounded-xl border border-[#b9c9f8] bg-white px-3 text-sm text-[#132743] outline-none focus:ring-2 focus:ring-[#3767e8]/15"
+                      />
+                    </label>
+                    <p className="pb-2 text-sm text-[#5e6c80]">
+                      {formData.recurrenceMonths} lançamentos a partir de{" "}
+                      {formatDate(formData.dueDate)}.
+                    </p>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2" aria-label="Durações rápidas">
+                    {[3, 6, 12, 24].map((months) => (
+                      <button
+                        key={months}
+                        type="button"
+                        aria-pressed={formData.recurrenceMonths === months}
+                        onClick={() => updateForm({ recurrenceMonths: months })}
+                        className={`h-9 rounded-lg border px-3 text-sm font-semibold transition ${
+                          formData.recurrenceMonths === months
+                            ? "border-[#3767e8] bg-[#3767e8] text-white"
+                            : "border-[#cbd6ee] bg-white text-[#526176] hover:border-[#9fb3e8]"
+                        }`}
+                      >
+                        {months} meses
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {Array.from({
+                      length: Math.min(4, formData.recurrenceMonths),
+                    }).map((_, index) => (
+                      <span
+                        key={index}
+                        className="rounded-md bg-white px-2.5 py-1 text-sm font-semibold text-[#2854cf]"
+                      >
+                        {formatDate(addMonthsToDateKey(formData.dueDate, index))}
+                      </span>
+                    ))}
+                    {formData.recurrenceMonths > 4 && (
+                      <span className="rounded-md bg-white px-2.5 py-1 text-sm font-semibold text-[#2854cf]">
+                        +{formData.recurrenceMonths - 4}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <Input
+                placeholder="Código de barras"
+                value={formData.barCode}
+                onChange={(event) => updateForm({ barCode: event.target.value })}
+                className="h-11 bg-white font-mono text-sm"
+              />
+              <Textarea
+                placeholder="Observação (opcional)"
+                value={formData.observation}
+                onChange={(event) => updateForm({ observation: event.target.value })}
+                className="min-h-20 rounded-xl border-[#d9e0ea] bg-white text-[#0f1f36] focus-visible:border-[#3767e8] focus-visible:ring-[#3767e8]/15"
+              />
+            </div>
+          </details>
         </div>
       )}
 
-      <div className="flex flex-col-reverse gap-2 border-t border-[#e6e3e7] pt-4 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-2 border-t border-[#e2e7ef] bg-white pt-3 sm:flex-row sm:justify-end">
+        <span className="mr-auto hidden self-center text-xs text-[#8a95a5] sm:block">
+          Ctrl + Enter para salvar
+        </span>
         {isEditing && (
           <Button
             type="button"
-            className="h-12 rounded-xl border border-[#dedce1] bg-white px-5 font-bold text-[#4b4d54] hover:bg-[#f5f4f6] sm:min-w-32"
+            variant="outline"
+            className="h-11 px-5 sm:min-w-32"
             onClick={onCancelEdit}
           >
             Cancelar
@@ -343,19 +418,15 @@ export function TransactionFormModalContent({
         )}
         <Button
           type="submit"
-          className={`h-12 rounded-lg px-5 text-sm font-bold text-white shadow-lg sm:min-w-44 ${
-            formData.type === "income"
-              ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-900/20"
-              : "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-900/20"
-          }`}
+          className="h-11 px-5 text-sm sm:min-w-48"
         >
           {isEditing ? (
             <>
-              <Save size={18} className="mr-2" /> Salvar alteracoes
+              <Save size={18} className="mr-2" /> Salvar alterações
             </>
           ) : (
             <>
-              <Plus size={18} className="mr-2" /> Salvar movimentacao
+              <Plus size={18} className="mr-2" /> Salvar movimentação
             </>
           )}
         </Button>

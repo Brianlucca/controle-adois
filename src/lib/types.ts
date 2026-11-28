@@ -9,7 +9,6 @@ export interface Transaction {
   paidAt?: string;
   userId: string;
   userName: string;
-  pixCode?: string;
   barCode?: string;
   observation?: string;
   accountId?: string | null;
@@ -69,7 +68,6 @@ export interface TransactionFormData {
   type: TransactionType;
   status: TransactionStatus;
   dueDate: string;
-  pixCode: string;
   barCode: string;
   observation: string;
   accountId?: string;

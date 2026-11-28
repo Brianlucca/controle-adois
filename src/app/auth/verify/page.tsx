@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { auth } from "@/lib/firebase-client";
 import { sendEmailVerification } from "firebase/auth";
-import { useRouter } from "next/navigation";
 import { createClientSession } from "@/lib/auth/client-session";
 import {
   Mail,
@@ -17,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
 export default function VerifyEmailPage() {
-  const router = useRouter();
   const [status, setStatus] = useState("checking");
   const [resending, setResending] = useState(false);
 
@@ -27,15 +25,19 @@ export default function VerifyEmailPage() {
         await auth.currentUser.reload();
         if (auth.currentUser.emailVerified) {
           clearInterval(interval);
-          setStatus("verified");
           const idToken = await auth.currentUser.getIdToken();
-          await createClientSession(idToken);
-          setTimeout(() => router.push("/dashboard"), 2000);
+          const session = await createClientSession(idToken);
+          if (!session.success) {
+            setStatus("session-error");
+            return;
+          }
+          setStatus("verified");
+          window.setTimeout(() => window.location.replace("/dashboard"), 2000);
         }
       }
     }, 3000);
     return () => clearInterval(interval);
-  }, [router]);
+  }, []);
 
   const resendEmail = async () => {
     if (auth.currentUser) {
@@ -56,7 +58,7 @@ export default function VerifyEmailPage() {
       <div className="relative flex h-full flex-col items-center justify-center bg-[#fbfaf7] px-6 py-12 lg:px-16 xl:px-24">
         <div className="w-full max-w-[420px] mx-auto text-center lg:text-left">
           <div className="inline-flex items-center gap-2 text-slate-900 mb-8 justify-center lg:justify-start">
-            <div className="rounded-xl bg-[#635bff] p-2 text-white">
+              <div className="rounded-xl border border-[#dce4f0] bg-white p-2 shadow-sm">
               <ControleADoisMark className="h-6 w-6" />
             </div>
             <span className="font-bold text-xl tracking-tight">
@@ -66,7 +68,7 @@ export default function VerifyEmailPage() {
 
           {status === "checking" ? (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="w-20 h-20 bg-indigo-50 rounded-2xl flex items-center justify-center text-indigo-600 mx-auto lg:mx-0 shadow-sm border border-indigo-100">
+              <div className="w-20 h-20 bg-teal-50 rounded-2xl flex items-center justify-center text-teal-700 mx-auto lg:mx-0 shadow-sm border border-teal-100">
                 <Mail size={40} strokeWidth={1.5} />
               </div>
 
@@ -85,7 +87,7 @@ export default function VerifyEmailPage() {
 
               <div className="bg-slate-50 border border-slate-100 rounded-lg p-4 flex items-center gap-3 text-sm text-slate-600">
                 <Loader2
-                  className="animate-spin text-indigo-600 shrink-0"
+                  className="animate-spin text-teal-700 shrink-0"
                   size={18}
                 />
                 <span>Aguardando confirmação automática...</span>
@@ -120,7 +122,7 @@ export default function VerifyEmailPage() {
                 </div>
               </div>
             </div>
-          ) : (
+          ) : status === "verified" ? (
             <div className="space-y-6 animate-in zoom-in duration-300">
               <div className="w-20 h-20 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600 mx-auto lg:mx-0 shadow-sm border border-emerald-100">
                 <CheckCircle2 size={40} strokeWidth={1.5} />
@@ -140,6 +142,26 @@ export default function VerifyEmailPage() {
                 <Loader2 className="animate-spin mr-2" /> Entrando...
               </Button>
             </div>
+          ) : (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl border border-red-100 bg-red-50 text-red-600 lg:mx-0">
+                <ShieldCheck size={40} strokeWidth={1.5} />
+              </div>
+              <div className="space-y-2">
+                <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+                  Não foi possível iniciar a sessão
+                </h1>
+                <p className="text-base leading-relaxed text-slate-500">
+                  Seu e-mail foi confirmado, mas a sessão segura não pôde ser criada. Entre novamente para continuar.
+                </p>
+              </div>
+              <Link
+                href="/auth/login"
+                className="flex h-12 w-full items-center justify-center rounded-xl bg-[#3767e8] font-bold text-white hover:bg-[#2854cf]"
+              >
+                Voltar para o login
+              </Link>
+            </div>
           )}
         </div>
       </div>
@@ -152,7 +174,7 @@ export default function VerifyEmailPage() {
             </div>
             <h2 className="text-4xl font-bold leading-tight mb-4">
               Sua segurança começa <br />
-              <span className="text-indigo-400">com um e-mail confirmado.</span>
+              <span className="text-teal-500">com um e-mail confirmado.</span>
             </h2>
             <p className="text-lg text-slate-300 leading-relaxed font-light">
               A verificação protege sua conta e garante que somente você possa

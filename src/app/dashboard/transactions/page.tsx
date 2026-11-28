@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFinance } from "@/hooks/use-finance";
 import { Button } from "@/components/ui/button";
-import { Plus, Loader2, X, TrendingUp, Upload, History } from "lucide-react";
+import { Plus, Loader2, X, TrendingUp, Upload } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { TransactionsFilters } from "@/components/finance/transactions-filters";
 import { InvestmentRedemptionModalContent } from "@/components/finance/investment-redemption-modal-content";
@@ -12,7 +12,6 @@ import { TransactionDetailsModalContent } from "@/components/finance/transaction
 import { TransactionFormModalContent } from "@/components/finance/transaction-form-modal-content";
 import { TransactionList } from "@/components/finance/transaction-list";
 import { TransactionsSummaryCards } from "@/components/finance/transactions-summary-cards";
-import { AuditHistoryModal } from "@/components/finance/audit-history-modal";
 import { RecurrencesModal } from "@/components/finance/recurrences-modal";
 import { usePreferences } from "@/contexts/preferences-context";
 import {
@@ -46,6 +45,7 @@ import {
   uniqueCategoryNames,
 } from "@/lib/finance/category-catalog";
 import type { FinancialCategory } from "@/lib/finance/category-types";
+import { FINANCIAL_CATEGORIES_CHANGED_EVENT } from "@/lib/finance/events";
 
 const DEFAULT_EXPENSE_CATEGORIES = buildFinancialCategoryCatalog([]);
 
@@ -72,7 +72,6 @@ export default function TransactionsPage() {
     cycleEndDay,
     resetToFinancialCycle,
     saveFinancialCycle,
-    refresh,
   } = useFinance();
   const { hideValues, toggleHideValues } = usePreferences();
   const { activeWorkspace } = useWorkspace();
@@ -118,12 +117,12 @@ export default function TransactionsPage() {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [isImporting, setIsImporting] = useState(false);
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isRecurrencesOpen, setIsRecurrencesOpen] = useState(false);
   const [recurrenceTransactions, setRecurrenceTransactions] = useState<Transaction[]>([]);
   const [loadingRecurrences, setLoadingRecurrences] = useState(false);
   const [recurrencesWorkspaceId, setRecurrencesWorkspaceId] = useState<string>();
   const [sortMode, setSortMode] = useState<TransactionSortMode>("priority");
+  const [categoryRefreshKey, setCategoryRefreshKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const todayKey = getLocalDateKey(new Date());
@@ -164,6 +163,21 @@ export default function TransactionsPage() {
   }, [activeWorkspace?.id]);
 
   useEffect(() => {
+    const refreshCategories = () => setCategoryRefreshKey((current) => current + 1);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshCategories();
+    };
+    window.addEventListener(FINANCIAL_CATEGORIES_CHANGED_EVENT, refreshCategories);
+    window.addEventListener("focus", refreshCategories);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.removeEventListener(FINANCIAL_CATEGORIES_CHANGED_EVENT, refreshCategories);
+      window.removeEventListener("focus", refreshCategories);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, []);
+
+  useEffect(() => {
     const workspaceId = activeWorkspace?.id;
     if (!workspaceId) return;
     let active = true;
@@ -180,7 +194,7 @@ export default function TransactionsPage() {
     return () => {
       active = false;
     };
-  }, [activeWorkspace?.id]);
+  }, [activeWorkspace?.id, categoryRefreshKey]);
 
   const handleAuthError = (response: unknown) => {
     if (
@@ -195,7 +209,7 @@ export default function TransactionsPage() {
     return false;
   };
 
-  const openNewTransactionModal = () => {
+  const openNewTransactionModal = useCallback(() => {
     const defaultAccount =
       accountOptions.length === 1 ? accountOptions[0] : undefined;
     setSelectedTx(null);
@@ -207,7 +221,6 @@ export default function TransactionsPage() {
       type: "expense",
       status: "paid",
       dueDate: getLocalDateKey(new Date()),
-      pixCode: "",
       barCode: "",
       observation: "",
       accountId: defaultAccount?.id || "",
@@ -216,7 +229,13 @@ export default function TransactionsPage() {
       ...defaultExpenseAllocation(participants, user?.uid, defaultAccount),
     });
     setIsModalOpen(true);
-  };
+  }, [accountOptions, defaultExpenseCategoryName, participants, user?.uid]);
+
+  useEffect(() => {
+    if (searchParams.get("new") !== "1") return;
+    openNewTransactionModal();
+    router.replace("/dashboard/transactions", { scroll: false });
+  }, [openNewTransactionModal, router, searchParams]);
 
   const openDetailsModal = (t: Transaction) => {
     setSelectedTx(t);
@@ -241,7 +260,6 @@ export default function TransactionsPage() {
       type: target.type,
       status: target.status,
       dueDate: target.dueDate.split("T")[0],
-      pixCode: target.pixCode || "",
       barCode: target.barCode || "",
       observation: target.observation || "",
       accountId: target.accountId || "",
@@ -284,7 +302,6 @@ export default function TransactionsPage() {
     type: "expense" as "income" | "expense",
     status: "paid" as "paid" | "pending",
     dueDate: getLocalDateKey(new Date()),
-    pixCode: "",
     barCode: "",
     observation: "",
     accountId: "",
@@ -386,7 +403,7 @@ export default function TransactionsPage() {
     const transaction = snapshotTransactions.find((item) => item.id === id);
     if (
       !window.confirm(
-        `Mover "${transaction?.description || "esta transação"}" (${transaction ? formatCurrency(transaction.amount) : id}) para a lixeira? Você poderá restaurá-la pelo histórico.`,
+        `Remover "${transaction?.description || "esta movimentação"}" (${transaction ? formatCurrency(transaction.amount) : id})? Ela deixará de aparecer nas suas movimentações.`,
       )
     )
       return;
@@ -399,7 +416,7 @@ export default function TransactionsPage() {
   const handleDeleteRecurrenceWrapper = async (id: string) => {
     if (
       !confirm(
-        "Excluir apenas as parcelas pendentes desta recorrencia? As parcelas ja pagas serão preservadas.",
+        "Encerrar esta recorrência? Somente os próximos lançamentos pendentes serão removidos. Os já pagos serão preservados.",
       )
     )
       return;
@@ -409,7 +426,11 @@ export default function TransactionsPage() {
 
     if (result?.success && "count" in result) {
       alert(
-        `${Number(result.count)} parcelas pendentes da recorrencia foram excluidas.`,
+        `${Number(result.count)} ${
+          Number(result.count) === 1
+            ? "lançamento pendente foi removido"
+            : "lançamentos pendentes foram removidos"
+        }. A recorrência foi encerrada.`,
       );
     }
 
@@ -455,7 +476,7 @@ export default function TransactionsPage() {
       if (result?.success) {
         const importedCount =
           "count" in result ? result.count : imported.length;
-        alert(`${importedCount} transações importadas.`);
+        alert(`${importedCount} movimentações importadas.`);
       }
     } catch {
       alert(
@@ -527,7 +548,6 @@ export default function TransactionsPage() {
       type: "income",
       status: "paid",
       dueDate: todayKey,
-      pixCode: "",
       barCode: "",
       observation: `Resgate referente ao investimento de ${formatDate(
         investment.dueDate,
@@ -555,7 +575,6 @@ export default function TransactionsPage() {
         type: "income",
         status: "paid",
         dueDate: todayKey,
-        pixCode: "",
         barCode: "",
         observation: `Ganho registrado automaticamente no resgate de ${formatCurrency(
           amount,
@@ -646,11 +665,14 @@ export default function TransactionsPage() {
   );
 
   return (
-    <div className="animate-in fade-in duration-500 pb-28 lg:pb-10">
-      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    <div className="transactions-page animate-in fade-in duration-500 pb-8">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="app-kicker">Transações</p>
-          <h1 className="app-title mt-1">Movimento financeiro</h1>
+          <p className="app-kicker">Finanças do casal</p>
+          <h1 className="app-title mt-1">Movimentações</h1>
+          <p className="mt-2 max-w-xl text-[15px] text-[#68758a]">
+            Acompanhe entradas, saídas e compromissos em um só lugar.
+          </p>
         </div>
 
         <div className="hidden gap-2 lg:flex">
@@ -658,24 +680,16 @@ export default function TransactionsPage() {
             type="button"
             variant="outline"
             onClick={openRecurrences}
-            className="h-10 rounded-lg border-[#d7d2ff] bg-white px-3 text-[#5d55dd] hover:bg-[#f0efff]"
+            className="h-10 px-3 text-[#526176]"
           >
             Recorrências
           </Button>
           <Button
             type="button"
             variant="outline"
-            onClick={() => setIsHistoryOpen(true)}
-            className="h-10 rounded-lg border-[#d7d2ff] bg-[#f0efff] px-3 text-[#5d55dd] hover:bg-[#e8e5ff]"
-          >
-            <History size={16} className="mr-2" /> Histórico
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
             onClick={() => fileInputRef.current?.click()}
             disabled={isImporting}
-            className="h-10 rounded-lg border-[#dedce1] bg-white px-3 text-[#4b4d54] hover:bg-[#f5f4f6]"
+            className="h-10 px-3 text-[#526176]"
           >
             {isImporting ? (
               <Loader2 size={16} className="mr-2 animate-spin" />
@@ -685,23 +699,50 @@ export default function TransactionsPage() {
             Importar
           </Button>
 
+          {investmentOptions.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => openRedeemInvestmentModal()}
+              className="h-10 px-3 text-[#526176]"
+            >
+              <TrendingUp size={16} className="mr-2" /> Resgatar
+            </Button>
+          )}
+
+          <Button
+            onClick={openNewTransactionModal}
+            className="h-10 px-4"
+          >
+            <Plus size={18} className="mr-2" /> Adicionar movimentação
+          </Button>
+        </div>
+      </div>
+
+      <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1 lg:hidden">
+        <Button type="button" variant="outline" onClick={openRecurrences} className="h-10 shrink-0 px-3 text-xs">
+          Recorrências
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={isImporting}
+          className="h-10 shrink-0 px-3 text-xs"
+        >
+          {isImporting ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <Upload size={15} className="mr-1.5" />}
+          Importar
+        </Button>
+        {investmentOptions.length > 0 && (
           <Button
             type="button"
             variant="outline"
             onClick={() => openRedeemInvestmentModal()}
-            disabled={investmentOptions.length === 0}
-            className="h-10 rounded-lg border-[#cce9de] bg-[#f2faf7] px-3 text-[#168267] hover:bg-[#e7f6f0]"
+            className="h-10 shrink-0 px-3 text-xs"
           >
-            <TrendingUp size={16} className="mr-2" /> Resgatar
+            <TrendingUp size={15} className="mr-1.5" /> Resgatar
           </Button>
-
-          <Button
-            onClick={openNewTransactionModal}
-            className="h-10 rounded-xl bg-[#635bff] px-4 font-bold text-white hover:bg-[#544ce0]"
-          >
-            <Plus size={18} className="mr-2" /> Nova
-          </Button>
-        </div>
+        )}
       </div>
       <TransactionsSummaryCards
         income={income}
@@ -715,28 +756,6 @@ export default function TransactionsPage() {
         onToggleHideValues={toggleHideValues}
       />
 
-      <TransactionsFilters
-        categories={filterCategories}
-        filterTerm={filterTerm}
-        selectedCategory={selectedCategory}
-        statusFilter={statusFilter}
-        dateRange={uiDateRange}
-        cycleRange={cycleRange}
-        cycleStartDay={cycleStartDay}
-        cycleEndDay={cycleEndDay}
-        fileInputRef={fileInputRef}
-        onFilterTermChange={setFilterTerm}
-        onCategoryChange={setSelectedCategory}
-        onStatusFilterChange={setStatusFilter}
-        onUseCycle={resetToFinancialCycle}
-        onSaveCycle={saveFinancialCycle}
-        onDateRangeChange={(range) => {
-          setUiDateRange(range);
-          setDateRange(range);
-        }}
-        onImportFileChange={handleImportExcel}
-      />
-
       <TransactionList
         transactions={paginatedTransactions}
         loading={loading}
@@ -746,76 +765,51 @@ export default function TransactionsPage() {
         itemsPerPage={ITEMS_PER_PAGE}
         sortMode={sortMode}
         todayKey={todayKey}
+        toolbar={
+          <TransactionsFilters
+            categories={filterCategories}
+            filterTerm={filterTerm}
+            selectedCategory={selectedCategory}
+            statusFilter={statusFilter}
+            dateRange={uiDateRange}
+            cycleRange={cycleRange}
+            cycleStartDay={cycleStartDay}
+            cycleEndDay={cycleEndDay}
+            fileInputRef={fileInputRef}
+            onFilterTermChange={setFilterTerm}
+            onCategoryChange={setSelectedCategory}
+            onStatusFilterChange={setStatusFilter}
+            onUseCycle={resetToFinancialCycle}
+            onSaveCycle={saveFinancialCycle}
+            onDateRangeChange={(range) => {
+              setUiDateRange(range);
+              setDateRange(range);
+            }}
+            onImportFileChange={handleImportExcel}
+          />
+        }
         displayValue={displayValue}
         onOpenDetails={openDetailsModal}
         onSortToggle={handleDateSortToggle}
         onPageChange={setCurrentPage}
       />
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e5e3e4] bg-white/95 p-3 backdrop-blur lg:hidden">
-        <div className="grid grid-cols-5 gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={openRecurrences}
-            className="h-11 rounded-lg border-[#d7d2ff] bg-white px-1 text-[11px] text-[#5d55dd]"
-          >
-            Recorrências
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsHistoryOpen(true)}
-            className="h-11 rounded-lg border-[#d7d2ff] bg-[#f0efff] px-1 text-xs text-[#5d55dd]"
-          >
-            <History size={15} className="mr-1" />
-            Histórico
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isImporting}
-            className="h-11 rounded-lg border-[#dedce1] bg-white px-2 text-xs text-[#4b4d54]"
-          >
-            {isImporting ? (
-              <Loader2 size={16} className="mr-1 animate-spin" />
-            ) : (
-              <Upload size={16} className="mr-1" />
-            )}
-            Importar
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => openRedeemInvestmentModal()}
-            disabled={investmentOptions.length === 0}
-            className="h-11 rounded-lg border-[#cce9de] bg-[#f2faf7] px-2 text-xs text-[#168267]"
-          >
-            <TrendingUp size={16} className="mr-1" />
-            Resgatar
-          </Button>
-          <Button
-            onClick={openNewTransactionModal}
-            className="h-11 rounded-xl bg-[#635bff] px-2 text-sm font-bold text-white hover:bg-[#544ce0]"
-          >
-            <Plus size={18} className="mr-1" /> Nova
-          </Button>
-        </div>
-      </div>
-
       {(isModalOpen || selectedTx || isRedeemModalOpen) && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#25222e]/15 p-0 sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-[#0b1628]/35 p-0 backdrop-blur-[2px] sm:p-4">
           <div
-            className={`max-h-[94dvh] w-full overflow-hidden rounded-t-2xl border border-[#e2dfe3] bg-white shadow-[0_28px_80px_-28px_rgba(30,27,48,.5)] animate-in slide-in-from-bottom-4 sm:max-h-[92vh] sm:rounded-2xl sm:zoom-in-95 ${
-              isRedeemModalOpen ? "max-w-2xl" : "max-w-xl"
+            className={`my-auto w-full overflow-hidden rounded-t-2xl border border-[#dfe5ee] bg-white shadow-[0_30px_90px_-30px_rgba(11,22,40,.58)] animate-in slide-in-from-bottom-4 sm:rounded-2xl sm:zoom-in-95 ${
+              isRedeemModalOpen
+                ? "max-w-2xl"
+                : selectedTx && !isEditing
+                  ? "max-w-xl"
+                  : "max-w-3xl"
             }`}
           >
-            <div className="relative border-b border-[#e8e6e9] bg-[#faf9fb] px-4 pb-4 pt-5 sm:px-5">
-              <div className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-[#d8d5db] sm:hidden" />
+            <div className="relative border-b border-[#e7ebf1] bg-[#fafbfe] px-4 pb-4 pt-5 sm:px-6">
+              <div className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-[#c8d0dc] sm:hidden" />
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     {isRedeemModalOpen
                       ? "Investimentos"
                       : isEditing
@@ -824,13 +818,13 @@ export default function TransactionsPage() {
                           ? "Lançamento"
                           : "Novo registro"}
                   </p>
-                  <h3 className="mt-1 truncate text-xl font-bold tracking-tight text-[#202127]">
+                  <h3 className="mt-1 truncate text-xl font-bold tracking-tight text-[#0f1f36]">
                     {isRedeemModalOpen
                       ? "Resgatar investimento"
                       : isEditing
-                        ? "Editar transação"
+                        ? "Editar movimentação"
                         : selectedTx
-                          ? "Detalhes da transação"
+                          ? "Detalhes da movimentação"
                           : "Adicionar movimentação"}
                   </h3>
                 </div>
@@ -845,14 +839,15 @@ export default function TransactionsPage() {
                       setIsEditing(false);
                     }
                   }}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e2dfe3] bg-white text-[#777981] transition-colors hover:bg-[#f2f1f4] hover:text-[#292a30]"
+                  aria-label="Fechar janela"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d9e0ea] bg-white text-[#68758a] transition-colors hover:bg-[#f1f4f9] hover:text-[#0f1f36] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3767e8]/25"
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
 
-            <div className="max-h-[calc(94dvh-92px)] overflow-y-auto overscroll-contain p-4 custom-scrollbar sm:max-h-[calc(92vh-93px)] sm:p-5">
+            <div className="p-4 sm:p-5">
               {isRedeemModalOpen ? (
                 <InvestmentRedemptionModalContent
                   investmentOptions={investmentOptions}
@@ -880,6 +875,7 @@ export default function TransactionsPage() {
                           id: selectedTx.accountId,
                           name: "Conta arquivada",
                           institutionName: "",
+                          type: "checking",
                           ownership:
                             selectedTx.fundingSource === "joint"
                               ? "joint"
@@ -888,7 +884,6 @@ export default function TransactionsPage() {
                         }
                       : undefined
                   }
-                  participants={participants}
                   copiedField={copiedField}
                   canRedeemInvestment={
                     selectedTx.category === "Investimento" &&
@@ -922,12 +917,6 @@ export default function TransactionsPage() {
             </div>
           </div>
         </div>
-      )}
-      {isHistoryOpen && (
-        <AuditHistoryModal
-          onClose={() => setIsHistoryOpen(false)}
-          onRestored={refresh}
-        />
       )}
       {isRecurrencesOpen && (
         <RecurrencesModal
