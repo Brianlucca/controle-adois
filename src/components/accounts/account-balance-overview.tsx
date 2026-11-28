@@ -1,45 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { Landmark, Loader2 } from "lucide-react";
-import { getAccountBalanceOverview } from "@/actions/account-actions";
 import { BankBrandIcon } from "@/components/accounts/bank-brand-icon";
 import { usePreferences } from "@/contexts/preferences-context";
-import { useWorkspace } from "@/contexts/workspace-context";
-import { FinancialAccount } from "@/lib/finance/account-types";
+import { useFinance } from "@/hooks/use-finance";
 import { summarizeAccountBalances } from "@/lib/finance/account-balances";
 import { formatCurrency } from "@/lib/utils";
 
 export function AccountBalanceOverview() {
-  const { activeWorkspace } = useWorkspace();
   const { hideValues } = usePreferences();
-  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadedWorkspaceId, setLoadedWorkspaceId] = useState<string | undefined>();
-
-  useEffect(() => {
-    let mounted = true;
-    getAccountBalanceOverview()
-      .then((result) => {
-        if (mounted) {
-          setAccounts(
-            result.success
-              ? result.accounts.filter((account) => !account.archivedAt)
-              : [],
-          );
-        }
-      })
-      .finally(() => {
-        if (mounted) {
-          setLoadedWorkspaceId(activeWorkspace?.id);
-          setLoading(false);
-        }
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [activeWorkspace?.id]);
+  const { accountBalances, accountBalancesLoading } = useFinance();
+  const accounts = useMemo(
+    () => accountBalances.filter((account) => !account.archivedAt),
+    [accountBalances],
+  );
 
   const sortedAccounts = useMemo(
     () => [...accounts].sort((left, right) => right.currentBalance - left.currentBalance),
@@ -62,7 +38,7 @@ export function AccountBalanceOverview() {
           Gerenciar contas
         </Link>
       </div>
-      {loading || loadedWorkspaceId !== activeWorkspace?.id ? (
+      {accountBalancesLoading ? (
         <div className="grid min-h-28 place-items-center">
           <Loader2 size={19} className="animate-spin text-[#3767e8]" />
         </div>

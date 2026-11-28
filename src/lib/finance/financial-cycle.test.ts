@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getFinancialCycleRange, inferFinancialCycleStartDay } from "./financial-cycle";
+import {
+  getFinancialCycleEndDay,
+  getFinancialCycleRange,
+  inferFinancialCycleStartDay,
+} from "./financial-cycle";
 import { Transaction } from "@/lib/types";
 
 const income = (date: string): Transaction => ({ id: date, description: "Salário", amount: 3000, type: "income", category: "Salário", status: "paid", dueDate: date, userId: "u", userName: "U", createdAt: date });
@@ -9,12 +13,29 @@ describe("personal financial cycle", () => {
     expect(inferFinancialCycleStartDay([income("2026-06-13"), income("2026-07-13"), income("2026-08-13")])).toBe(13);
   });
   it("builds a cycle from the 13th through the 12th", () => {
-    expect(getFinancialCycleRange(new Date("2026-08-20T12:00:00"), 13, 12)).toEqual({ from: "2026-08-13", to: "2026-09-12" });
+    expect(getFinancialCycleRange(new Date("2026-08-20T12:00:00"), 13)).toEqual({ from: "2026-08-13", to: "2026-09-12" });
   });
   it("uses the previous cycle before payday", () => {
-    expect(getFinancialCycleRange(new Date("2026-08-05T12:00:00"), 13, 12)).toEqual({ from: "2026-07-13", to: "2026-08-12" });
+    expect(getFinancialCycleRange(new Date("2026-08-05T12:00:00"), 13)).toEqual({ from: "2026-07-13", to: "2026-08-12" });
   });
-  it("supports a cycle ending on the same numbered day next month", () => {
-    expect(getFinancialCycleRange(new Date("2026-08-20T12:00:00"), 13, 13)).toEqual({ from: "2026-08-13", to: "2026-09-13" });
+  it("does not overlap adjacent cycles", () => {
+    const current = getFinancialCycleRange(new Date("2026-08-20T12:00:00"), 13);
+    const next = getFinancialCycleRange(new Date("2026-09-20T12:00:00"), 13);
+    expect(current.to).toBe("2026-09-12");
+    expect(next.from).toBe("2026-09-13");
+  });
+  it("keeps a day-one cycle inside the current calendar month", () => {
+    expect(getFinancialCycleRange(new Date("2026-08-20T12:00:00"), 1)).toEqual({
+      from: "2026-08-01",
+      to: "2026-08-31",
+    });
+  });
+  it("handles February and leap years without manual end dates", () => {
+    expect(getFinancialCycleRange(new Date("2028-02-10T12:00:00"), 1)).toEqual({
+      from: "2028-02-01",
+      to: "2028-02-29",
+    });
+    expect(getFinancialCycleEndDay(13)).toBe(12);
+    expect(getFinancialCycleEndDay(1)).toBe(31);
   });
 });

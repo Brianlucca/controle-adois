@@ -20,7 +20,8 @@ export function calculateDashboardData(
   budgetLimit: number,
   todayKey: string,
   snapshotTransactions: Transaction[] = periodTransactions,
-  projectionEndKey: string = todayKey
+  projectionEndKey: string = todayKey,
+  currentAccountBalance?: number,
 ) {
   const periodMetrics = calculatePeriodFinancialMetrics(periodTransactions, todayKey);
   const income = periodMetrics.totalIncome;
@@ -29,7 +30,8 @@ export function calculateDashboardData(
   const position = calculateFinancialPosition(
     snapshotTransactions,
     todayKey,
-    projectionEndKey
+    projectionEndKey,
+    currentAccountBalance,
   );
   const balance = position.availableBalance;
   const pendingIncome = position.scheduledIncome;

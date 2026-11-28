@@ -4,7 +4,6 @@ import {
   ListFilter,
   Loader2,
   ReceiptText,
-  UsersRound,
 } from "lucide-react";
 import { BrandIcon } from "@/components/brand-icon";
 import { TransactionStatusBadge } from "@/components/finance/transaction-status-badge";
@@ -134,11 +133,6 @@ export function TransactionList({
                         <span className="truncate xl:hidden">{transaction.category}</span>
                         <span className="xl:hidden">·</span>
                         <span>{transaction.userName?.split(" ")[0] || "Você"}</span>
-                        {transaction.scope === "shared" && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#eef3ff] px-2 py-0.5 text-xs font-semibold text-[#3767e8]">
-                            <UsersRound size={11} /> Do casal
-                          </span>
-                        )}
                       </div>
                     </div>
                   </div>

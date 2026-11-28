@@ -39,6 +39,7 @@ export interface FinanceSummary {
 }
 
 export type TransactionType = "income" | "expense";
+export type TransactionTypeFilter = "all" | TransactionType;
 export type TransactionStatus = "paid" | "pending";
 export type TransactionSortMode = "priority" | "desc" | "asc";
 export type TransactionStatusFilter = "all" | "pending" | "paid" | "received";

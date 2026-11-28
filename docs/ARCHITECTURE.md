@@ -188,6 +188,17 @@ A meta geral de gastos do espaço alimenta o painel, os relatórios e a tela do
 próprio espaço. O realizado considera despesas pagas no ciclo e a projeção soma
 as pendências, sem movimentar saldo ou duplicar despesas.
 
+O ciclo financeiro é definido somente pelo dia inicial, limitado do dia 1 ao 28.
+O término é sempre o dia imediatamente anterior ao início do ciclo seguinte.
+Assim, um ciclo iniciado no dia 13 termina no dia 12 do mês seguinte, sem lacunas
+ou sobreposição; um ciclo iniciado no dia 1 corresponde ao mês civil atual.
+
+O saldo disponível usa a soma materializada das contas ativas como fonte de
+verdade, e não uma reconstrução parcial pelas movimentações carregadas. A previsão
+do fim do período soma o saldo disponível às entradas ainda pendentes e subtrai
+as despesas ainda pendentes, considerando também pendências vencidas e impedindo
+que uma movimentação já confirmada por paidAt seja projetada novamente.
+
 Ao excluir um espaço ou a conta proprietária, o servidor usa exclusão recursiva para
 remover também todas as subcoleções financeiras, de auditoria e de segurança.
 

@@ -70,6 +70,38 @@ export async function getTransactions(uid: string, startDate: string, endDate: s
   }
 }
 
+export async function getPendingTransactionsThrough(endDate: string) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    await handleAuthFailure();
+    return { transactions: [], truncated: false };
+  }
+
+  const workspaceId = await getValidatedActiveWorkspaceId(user.uid);
+  if (!workspaceId) return { transactions: [], truncated: false };
+
+  try {
+    const snapshot = await adminDb
+      .collection("workspaces")
+      .doc(workspaceId)
+      .collection("transactions")
+      .where("status", "==", "pending")
+      .get();
+    const documents = snapshot.docs.filter((document) => {
+      const data = document.data();
+      return !data.deletedAt && String(data.dueDate || "") <= endDate;
+    });
+    return {
+      transactions: documents
+        .map((document) => toClientTransaction(document)),
+      truncated: false,
+    };
+  } catch (error) {
+    console.error("get_pending_transactions_failed", error);
+    throw new Error("Não foi possível carregar as pendências.");
+  }
+}
+
 export async function getTransactionsThrough(endDate: string) {
   const user = await getAuthenticatedUser();
   if (!user) {

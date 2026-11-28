@@ -4,11 +4,16 @@ import { createContext, createElement, ReactNode, useState, useEffect, useCallba
 import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase-client";
-import { getTransactions, getTransactionsThrough, addTransaction, deleteTransaction, updateTransactionStatus, editTransaction, importTransactions, deleteRecurrence } from "@/actions/finance-actions";
+import { getTransactions, getTransactionsThrough, getPendingTransactionsThrough, addTransaction, deleteTransaction, updateTransactionStatus, editTransaction, importTransactions, deleteRecurrence } from "@/actions/finance-actions";
+import { getAccountBalanceOverview } from "@/actions/account-actions";
 import { logout } from "@/actions/auth-actions";
 import { Transaction } from "@/lib/types";
+import { FinancialAccount } from "@/lib/finance/account-types";
 import { getFinancialCycleRange } from "@/lib/finance/financial-cycle";
-import { ACCOUNT_BALANCES_REPAIRED_EVENT } from "@/lib/finance/events";
+import {
+  ACCOUNT_BALANCES_CHANGED_EVENT,
+  ACCOUNT_BALANCES_REPAIRED_EVENT,
+} from "@/lib/finance/events";
 import { getFinancialCyclePreferences, updateFinancialCyclePreferences } from "@/actions/user-actions";
 import { mergeTransactionRange, readFinanceCache, writeFinanceCache } from "@/lib/finance/finance-cache";
 import { useWorkspace } from "@/contexts/workspace-context";
@@ -16,6 +21,10 @@ import { useAuth } from "@/contexts/auth-context";
 
 function useFinanceController() {
   const [snapshotTransactions, setSnapshotTransactions] = useState<Transaction[]>([]);
+  const [accountBalances, setAccountBalances] = useState<FinancialAccount[]>([]);
+  const [accountBalancesLoading, setAccountBalancesLoading] = useState(true);
+  const [accountBalancesWorkspaceId, setAccountBalancesWorkspaceId] =
+    useState<string>();
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
   const { activeWorkspace, loadingWorkspaces } = useWorkspace();
@@ -24,11 +33,11 @@ function useFinanceController() {
   const today = new Date();
   const initialCycle = getFinancialCycleRange(today, 1);
   const [cycleStartDay, setCycleStartDay] = useState(1);
-  const [cycleEndDay, setCycleEndDay] = useState(31);
   const [rangeMode, setRangeMode] = useState<"cycle" | "custom">("cycle");
 
   const [dateRange, setInternalDateRange] = useState(initialCycle);
   const requestSequence = useRef(0);
+  const accountRequestSequence = useRef(0);
   const loadedRanges = useRef(new Set<string>());
   const cacheReady = useRef(false);
   const cacheScope = user?.uid && activeWorkspace?.id ? `${user.uid}:${activeWorkspace.id}` : "";
@@ -36,6 +45,28 @@ function useFinanceController() {
     () => snapshotTransactions.filter((item) => item.dueDate >= dateRange.from && item.dueDate <= dateRange.to),
     [snapshotTransactions, dateRange.from, dateRange.to]
   );
+
+  const refreshAccountBalances = useCallback(async () => {
+    const workspaceId = activeWorkspace?.id;
+    const sequence = ++accountRequestSequence.current;
+    if (!workspaceId) {
+      setAccountBalances([]);
+      setAccountBalancesWorkspaceId(undefined);
+      setAccountBalancesLoading(false);
+      return;
+    }
+    setAccountBalancesLoading(true);
+    try {
+      const result = await getAccountBalanceOverview();
+      if (sequence !== accountRequestSequence.current) return;
+      setAccountBalances(result.success ? result.accounts : []);
+      setAccountBalancesWorkspaceId(workspaceId);
+    } finally {
+      if (sequence === accountRequestSequence.current) {
+        setAccountBalancesLoading(false);
+      }
+    }
+  }, [activeWorkspace?.id]);
 
   const handleAuthError = async (response: any) => {
     if (response?.error === "unauthenticated") {
@@ -79,6 +110,29 @@ function useFinanceController() {
   }, [user, loadingWorkspaces, activeWorkspace]);
 
   useEffect(() => {
+    void refreshAccountBalances();
+  }, [refreshAccountBalances]);
+
+  useEffect(() => {
+    const refreshBalances = () => {
+      void refreshAccountBalances();
+    };
+    window.addEventListener(ACCOUNT_BALANCES_REPAIRED_EVENT, refreshBalances);
+    window.addEventListener(ACCOUNT_BALANCES_CHANGED_EVENT, refreshBalances);
+    return () =>
+      {
+        window.removeEventListener(
+          ACCOUNT_BALANCES_REPAIRED_EVENT,
+          refreshBalances,
+        );
+        window.removeEventListener(
+          ACCOUNT_BALANCES_CHANGED_EVENT,
+          refreshBalances,
+        );
+      };
+  }, [refreshAccountBalances]);
+
+  useEffect(() => {
     if (!cacheScope || !cacheReady.current) return;
     const timeout = window.setTimeout(() => {
       void writeFinanceCache(cacheScope, snapshotTransactions).catch(() => undefined);
@@ -91,10 +145,9 @@ function useFinanceController() {
     getFinancialCyclePreferences().then((preferences) => {
       if (preferences) {
         setCycleStartDay(preferences.startDay);
-        setCycleEndDay(preferences.endDay);
         setRangeMode("cycle");
         setInternalDateRange(
-          getFinancialCycleRange(new Date(), preferences.startDay, preferences.endDay)
+          getFinancialCycleRange(new Date(), preferences.startDay)
         );
       }
     }).catch(() => undefined);
@@ -114,15 +167,19 @@ function useFinanceController() {
       setLoading(true);
     }
 
-    const cycle = getFinancialCycleRange(new Date(), cycleStartDay, cycleEndDay);
+    const cycle = getFinancialCycleRange(new Date(), cycleStartDay);
     const syncEnd = new Date();
     syncEnd.setFullYear(syncEnd.getFullYear() + 1);
     const syncRange = { from: cycle.from, to: syncEnd.toISOString().slice(0, 10) };
-    const serverResult = await retryOnce(() =>
-      getTransactions(uid, syncRange.from, syncRange.to),
-    );
+    const [serverResult, pendingResult] = await Promise.all([
+      retryOnce(() => getTransactions(uid, syncRange.from, syncRange.to)),
+      retryOnce(() => getPendingTransactionsThrough(syncRange.to)),
+    ]);
     if (sequence !== requestSequence.current) return;
-    const serverData = serverResult.transactions;
+    const serverData = mergeTransactionsById(
+      serverResult.transactions,
+      pendingResult.transactions,
+    );
     const merged = cached
       ? mergeTransactionRange(cached.transactions, serverData, syncRange)
       : serverData;
@@ -153,6 +210,12 @@ function useFinanceController() {
     } catch { /* preserve cached data when a deployment changes */ }
   }, [user, cacheScope]);
 
+  useEffect(() => {
+    if (!user || rangeMode !== "cycle") return;
+    const cycle = getFinancialCycleRange(new Date(), cycleStartDay);
+    void ensureRangeLoaded(cycle);
+  }, [cycleStartDay, ensureRangeLoaded, rangeMode, user]);
+
   const loadAllTransactions = useCallback(async () => {
     if (!user || !cacheScope) return;
     try {
@@ -175,33 +238,37 @@ function useFinanceController() {
 
   const resetToFinancialCycle = useCallback(() => {
     setRangeMode("cycle");
-    setInternalDateRange(getFinancialCycleRange(new Date(), cycleStartDay, cycleEndDay));
-  }, [cycleStartDay, cycleEndDay]);
+    setInternalDateRange(getFinancialCycleRange(new Date(), cycleStartDay));
+  }, [cycleStartDay]);
 
-  const saveFinancialCycle = useCallback(async (startDay: number, endDay: number) => {
-    const result = await updateFinancialCyclePreferences(startDay, endDay);
-    if (!result.success || !result.startDay || !result.endDay) return result;
+  const saveFinancialCycle = useCallback(async (startDay: number) => {
+    const result = await updateFinancialCyclePreferences(startDay);
+    if (!result.success || !result.startDay) return result;
     setCycleStartDay(result.startDay);
-    setCycleEndDay(result.endDay);
     setRangeMode("cycle");
-    setInternalDateRange(getFinancialCycleRange(new Date(), result.startDay, result.endDay));
+    setInternalDateRange(getFinancialCycleRange(new Date(), result.startDay));
     return result;
   }, []);
 
   const refresh = () => {
     if (user) void ensureRangeLoaded(dateRange, true);
+    void refreshAccountBalances();
   };
 
   return {
     transactions,
     snapshotTransactions,
+    accountBalances:
+      accountBalancesWorkspaceId === activeWorkspace?.id ? accountBalances : [],
+    accountBalancesLoading:
+      accountBalancesLoading ||
+      accountBalancesWorkspaceId !== activeWorkspace?.id,
     loading,
     user,
     dateRange,
     setDateRange,
     cycleStartDay,
-    cycleEndDay,
-    cycleRange: getFinancialCycleRange(new Date(), cycleStartDay, cycleEndDay),
+    cycleRange: getFinancialCycleRange(new Date(), cycleStartDay),
     rangeMode,
     resetToFinancialCycle,
     saveFinancialCycle,
@@ -215,6 +282,7 @@ function useFinanceController() {
 
       if (res.success && "transactions" in res && Array.isArray(res.transactions)) {
         setSnapshotTransactions((items) => [...items, ...(res.transactions as Transaction[])]);
+        void refreshAccountBalances();
       }
       else alert((res as any).error);
       return res;
@@ -236,7 +304,11 @@ function useFinanceController() {
         return res;
       }
 
-      if (!res.success && previous) setSnapshotTransactions((items) => [...items, previous]);
+      if (!res.success && previous) {
+        setSnapshotTransactions((items) => [...items, previous]);
+      } else if (res.success) {
+        void refreshAccountBalances();
+      }
       return res;
     },
     deleteRecurrence: async (id: string) => {
@@ -263,6 +335,8 @@ function useFinanceController() {
       if (!res.success) {
         if (previous) setSnapshotTransactions((items) => items.map((item) => item.id === id ? previous : item));
         alert((res as any).error || "Não foi possível atualizar a conta.");
+      } else {
+        void refreshAccountBalances();
       }
       return res;
     },
@@ -304,4 +378,15 @@ async function retryOnce<T>(operation: () => Promise<T>) {
     await new Promise((resolve) => window.setTimeout(resolve, 500));
     return operation();
   }
+}
+
+function mergeTransactionsById(
+  first: Transaction[],
+  second: Transaction[],
+) {
+  const merged = new Map<string, Transaction>();
+  [...first, ...second].forEach((transaction) =>
+    merged.set(transaction.id, transaction),
+  );
+  return [...merged.values()];
 }

@@ -32,7 +32,10 @@ import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/contexts/preferences-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { summarizeAccountBalances } from "@/lib/finance/account-balances";
-import { ACCOUNT_BALANCES_REPAIRED_EVENT } from "@/lib/finance/events";
+import {
+  ACCOUNT_BALANCES_CHANGED_EVENT,
+  ACCOUNT_BALANCES_REPAIRED_EVENT,
+} from "@/lib/finance/events";
 import {
   ACCOUNT_TYPE_LABELS,
   AccountFormValues,
@@ -117,6 +120,7 @@ export default function AccountsPage() {
       setPanel(null);
       setEditingAccount(null);
       await loadOverview();
+      notifyAccountBalancesChanged();
     }
     return result;
   }
@@ -146,6 +150,7 @@ export default function AccountsPage() {
     if (result.success) {
       setPanel(null);
       await loadOverview();
+      notifyAccountBalancesChanged();
     }
     return result;
   }
@@ -167,6 +172,7 @@ export default function AccountsPage() {
       return;
     }
     await loadOverview();
+    notifyAccountBalancesChanged();
   }
 
   async function handleUnarchive(account: FinancialAccount) {
@@ -179,6 +185,7 @@ export default function AccountsPage() {
       return;
     }
     await loadOverview();
+    notifyAccountBalancesChanged();
   }
 
   async function handleDelete(account: FinancialAccount) {
@@ -193,6 +200,7 @@ export default function AccountsPage() {
     }
     if (editingAccount?.id === account.id) closeAccountPanel();
     await loadOverview();
+    notifyAccountBalancesChanged();
   }
 
   async function handleReverse(transfer: AccountTransfer) {
@@ -205,6 +213,7 @@ export default function AccountsPage() {
       return;
     }
     await loadOverview();
+    notifyAccountBalancesChanged();
   }
 
   return (
@@ -423,6 +432,10 @@ export default function AccountsPage() {
       )}
     </div>
   );
+}
+
+function notifyAccountBalancesChanged() {
+  window.dispatchEvent(new Event(ACCOUNT_BALANCES_CHANGED_EVENT));
 }
 
 function Summary({

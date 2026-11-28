@@ -23,4 +23,24 @@ describe("single financial position source", () => {
     expect(dashboard.pendingIncome).toBe(position.scheduledIncome);
     expect(dashboard.pendingExpense).toBe(position.scheduledExpense);
   });
+
+  it("uses account balances as the source of truth for available cash", () => {
+    const transactions = [
+      item("old-income-not-loaded", 200, "income", "paid", "2026-08-01"),
+      item("receivable", 800, "income", "pending", "2026-08-25"),
+      item("payable", 500, "expense", "pending", "2026-08-28"),
+    ];
+
+    const position = calculateFinancialPosition(
+      transactions,
+      "2026-08-20",
+      "2026-09-04",
+      1_350,
+    );
+
+    expect(position.availableBalance).toBe(1_350);
+    expect(position.scheduledIncome).toBe(800);
+    expect(position.scheduledExpense).toBe(500);
+    expect(position.projectedBalance).toBe(1_650);
+  });
 });

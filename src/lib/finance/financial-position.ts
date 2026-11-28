@@ -11,9 +11,10 @@ export interface FinancialPosition {
 export function calculateFinancialPosition(
   transactions: Transaction[],
   todayKey: string,
-  projectionEndKey: string
+  projectionEndKey: string,
+  currentAccountBalance?: number,
 ): FinancialPosition {
-  let availableBalance = 0;
+  let transactionBalance = 0;
   let scheduledIncome = 0;
   let scheduledExpense = 0;
 
@@ -21,7 +22,9 @@ export function calculateFinancialPosition(
     const amount = Number(transaction.amount) || 0;
     const isCurrent = isCurrentCashTransaction(transaction, todayKey);
     if (isCurrent) {
-      availableBalance += transaction.type === "income" ? amount : -amount;
+      if (currentAccountBalance === undefined) {
+        transactionBalance += transaction.type === "income" ? amount : -amount;
+      }
       continue;
     }
 
@@ -30,6 +33,11 @@ export function calculateFinancialPosition(
     if (transaction.type === "income") scheduledIncome += amount;
     if (transaction.type === "expense") scheduledExpense += amount;
   }
+
+  const availableBalance =
+    currentAccountBalance === undefined
+      ? transactionBalance
+      : Number(currentAccountBalance) || 0;
 
   return {
     availableBalance,
