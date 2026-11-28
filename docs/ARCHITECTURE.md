@@ -38,9 +38,8 @@ src/
 | `/dashboard` | Visão geral financeira |
 | `/dashboard/accounts` | Contas financeiras, saldos e transferências internas |
 | `/dashboard/transactions` | Movimentações e importação |
-| `/dashboard/settlement` | Divisão de despesas e sugestão de acerto do ciclo |
 | `/dashboard/budgets` | Limites individuais e compartilhados por categoria no ciclo |
-| `/dashboard/payments` | Contas e Pix pendentes |
+| `/dashboard/payments` | Boletos e contas pendentes |
 | `/dashboard/calendar` | Calendário financeiro |
 | `/dashboard/reports` | Relatórios |
 | `/dashboard/workspace` | Espaços, convites e pessoas |
@@ -69,6 +68,7 @@ workspaces/{workspaceId}/accounts/{accountId}
 workspaces/{workspaceId}/transfers/{transferId}
 workspaces/{workspaceId}/budgets/{budgetId}
 workspaces/{workspaceId}/categories/{categoryId}
+workspaces/{workspaceId}/pixKeys/{pixKeyId}
 workspaces/{workspaceId}/categoryNameKeys/{normalizedNameHash}
 workspaces/{workspaceId}/actionRateLimits/{subjectScopeHash}
 workspaces/{workspaceId}/auditLogs/{auditLogId}
@@ -136,16 +136,6 @@ que já lê a conta para atualizar o saldo, reutiliza os participantes obtidos n
 validação do espaço ativo e rejeita identificadores externos. Não há leitura
 adicional por participante ou por lançamento.
 
-O acerto do ciclo é derivado no cliente a partir das movimentações do período já
-carregado pelo contexto financeiro e de uma única leitura das contas do espaço.
-O cálculo puro em `src/lib/finance/expense-splits.ts` considera despesas pagas,
-confere se as partes fecham o valor total e distingue dinheiro pessoal de dinheiro
-do casal. Nenhuma despesa paga por conta conjunta gera reembolso, pois o saldo da
-conta já pertence ao casal. Somente dinheiro pessoal usado para assumir a parte
-de outra pessoa entra no acerto. O resultado inclui os lançamentos que explicam
-cada dívida e a menor sequência final de transferências. A sugestão não é
-persistida e não altera receitas, despesas ou patrimônio.
-
 Os orçamentos são limites recorrentes por ciclo e nunca movimentam saldo. Cada
 registro define categoria, escopo compartilhado ou individual, titular quando
 aplicável, responsável pelo acompanhamento e valor em centavos. O uso é derivado
@@ -182,6 +172,22 @@ alterações de categoria ou 30 alterações de orçamento por janela de cinco m
 Cada escopo usa um documento fixo: uma operação aceita acrescenta uma leitura e uma
 gravação, enquanto uma operação bloqueada faz somente a leitura e não cria auditoria.
 Listagens e cálculos financeiros não recebem leituras adicionais por essa proteção.
+
+As chaves Pix pessoais ficam isoladas por espaço e por usuário. Cada pessoa visualiza
+e administra somente as próprias chaves, com limite de 20 registros, validação do
+tipo e formato, auditoria e rate limit. Toda chave precisa estar vinculada a uma
+conta ativa que pertença ao usuário ou seja compartilhada. Contas de outro
+participante não podem receber esse vínculo e uma conta com chaves associadas não
+pode ser excluída antes da remoção das chaves.
+
+O cadastro serve somente como organização pessoal. Não gera QR Code, Pix Copia e
+Cola, cobrança, movimentação financeira ou alteração de saldo, e não consulta o
+DICT nem inicia ou liquida pagamentos.
+
+A meta geral de gastos do espaço alimenta o painel, os relatórios e a tela do
+próprio espaço. O realizado considera despesas pagas no ciclo e a projeção soma
+as pendências, sem movimentar saldo ou duplicar despesas.
+
 Ao excluir um espaço ou a conta proprietária, o servidor usa exclusão recursiva para
 remover também todas as subcoleções financeiras, de auditoria e de segurança.
 
