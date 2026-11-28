@@ -1,5 +1,5 @@
 import { ChangeEvent, RefObject } from "react";
-import { Search } from "lucide-react";
+import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { DateRangeFilter } from "@/components/date-range-filter";
 import { Input } from "@/components/ui/input";
 import { DateRange, TransactionStatusFilter } from "@/lib/types";
@@ -42,53 +42,85 @@ export function TransactionsFilters({
   onImportFileChange,
 }: TransactionsFiltersProps) {
   return (
-    <div className="mt-5 rounded-xl border border-[#e3e1e4] bg-white p-3 shadow-[0_12px_30px_-28px_rgba(31,29,43,0.45)]">
-      <div className="grid gap-2 lg:grid-cols-[minmax(220px,1fr)_180px_150px_auto] lg:items-center">
-        <div className="relative w-full">
-          <Search className="absolute left-3 top-3.5 text-[#92949c]" size={16} />
-          <Input
-            placeholder="Buscar por nome, categoria, valor ou ID..."
-            className="h-11 w-full rounded-lg border-[#dedce1] bg-white pl-10 text-[#292a30] placeholder:text-[#a0a2a9] focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/10"
-            value={filterTerm}
-            onChange={(event) => onFilterTermChange(event.target.value)}
+    <div
+      aria-label="Filtros de movimentações"
+      className="border-y border-[#e9edf3] bg-[#fafbfe] p-4"
+    >
+      <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#526176] lg:hidden">
+        <SlidersHorizontal size={15} /> Filtrar lançamentos
+      </div>
+      <div className="grid gap-3 lg:grid-cols-[minmax(260px,1fr)_190px_160px_auto] lg:items-end">
+        <label className="min-w-0">
+          <span className="mb-1.5 block text-sm font-medium text-[#526176]">
+            Buscar
+          </span>
+          <span className="relative block">
+            <Search className="absolute left-3 top-3 text-[#7c899b]" size={16} />
+            <Input
+              placeholder="Descrição, categoria, valor ou ID"
+              className="h-10 w-full rounded-xl pl-10"
+              value={filterTerm}
+              onChange={(event) => onFilterTermChange(event.target.value)}
+            />
+          </span>
+        </label>
+
+        <label>
+          <span className="mb-1.5 block text-sm font-medium text-[#526176]">
+            Categoria
+          </span>
+          <span className="relative block">
+            <select
+              value={selectedCategory}
+              onChange={(event) => onCategoryChange(event.target.value)}
+              className="h-10 w-full appearance-none rounded-xl border border-[#d9e0ea] bg-white px-3 pr-9 text-sm text-[#132743] outline-none [color-scheme:light] focus:border-[#3767e8] focus:ring-2 focus:ring-[#3767e8]/15"
+            >
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 text-[#7c899b]" size={16} />
+          </span>
+        </label>
+
+        <label>
+          <span className="mb-1.5 block text-sm font-medium text-[#526176]">
+            Status
+          </span>
+          <span className="relative block">
+            <select
+              value={statusFilter}
+              onChange={(event) =>
+                onStatusFilterChange(event.target.value as TransactionStatusFilter)
+              }
+              className="h-10 w-full appearance-none rounded-xl border border-[#d9e0ea] bg-white px-3 pr-9 text-sm text-[#132743] outline-none [color-scheme:light] focus:border-[#3767e8] focus:ring-2 focus:ring-[#3767e8]/15"
+            >
+              <option value="all">Todos</option>
+              <option value="pending">Pendente</option>
+              <option value="paid">Pago</option>
+              <option value="received">Recebido</option>
+            </select>
+            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 text-[#7c899b]" size={16} />
+          </span>
+        </label>
+
+        <div>
+          <span className="mb-1.5 block text-sm font-medium text-[#526176]">
+            Período
+          </span>
+          <DateRangeFilter
+            from={dateRange.from}
+            to={dateRange.to}
+            onChange={onDateRangeChange}
+            cycleRange={cycleRange}
+            onUseCycle={onUseCycle}
+            cycleStartDay={cycleStartDay}
+            cycleEndDay={cycleEndDay}
+            onSaveCycle={onSaveCycle}
           />
         </div>
-
-        <select
-          value={selectedCategory}
-          onChange={(event) => onCategoryChange(event.target.value)}
-          className="h-11 w-full rounded-lg border border-[#dedce1] bg-white px-3 text-sm text-[#292a30] outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/10"
-        >
-          {categories.map((category) => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(event) =>
-            onStatusFilterChange(event.target.value as TransactionStatusFilter)
-          }
-          className="h-11 w-full rounded-lg border border-[#dedce1] bg-white px-3 text-sm text-[#292a30] outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/10"
-        >
-          <option value="all">Status</option>
-          <option value="pending">Pendente</option>
-          <option value="paid">Pago</option>
-          <option value="received">Recebido</option>
-        </select>
-
-        <DateRangeFilter
-          from={dateRange.from}
-          to={dateRange.to}
-          onChange={onDateRangeChange}
-          cycleRange={cycleRange}
-          onUseCycle={onUseCycle}
-          cycleStartDay={cycleStartDay}
-          cycleEndDay={cycleEndDay}
-          onSaveCycle={onSaveCycle}
-        />
 
         <input
           ref={fileInputRef}
