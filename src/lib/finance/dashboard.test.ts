@@ -27,6 +27,39 @@ function transaction(
 }
 
 describe("financial position", () => {
+  it("groups paid expenses by category for the dashboard composition chart", () => {
+    const period = [
+      transaction("market-1", 180, "expense", "paid", "2026-08-05", {
+        category: "Mercado",
+      }),
+      transaction("market-2", 120, "expense", "paid", "2026-08-12", {
+        category: "Mercado",
+      }),
+      transaction("transport", 90, "expense", "paid", "2026-08-13", {
+        category: "Transporte",
+      }),
+      transaction("pending", 700, "expense", "pending", "2026-08-20", {
+        category: "Casa",
+      }),
+      transaction("salary", 2_000, "income", "paid", "2026-08-01", {
+        category: "Salário",
+      }),
+    ];
+
+    const result = calculateDashboardData(
+      period,
+      2_000,
+      "2026-08-20",
+      period,
+      "2026-08-31",
+    );
+
+    expect(result.categoryData).toEqual([
+      { name: "Mercado", value: 300 },
+      { name: "Transporte", value: 90 },
+    ]);
+  });
+
   it("carries historical cash and separates current from projected balance", () => {
     const snapshot = [
       transaction("opening-income", 1_000, "income", "paid", "2026-07-10"),
