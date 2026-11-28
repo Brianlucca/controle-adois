@@ -184,7 +184,6 @@ export async function addTransaction(rawData: unknown) {
             id: transactionRef.id,
             createdAt: record.createdAt.toISOString(),
             paidAt: record.paidAt?.toISOString() || undefined,
-            pixCode: record.pixCode || undefined,
             barCode: record.barCode || undefined,
             observation: record.observation || undefined,
             linkedInvestmentId: record.linkedInvestmentId || undefined,
@@ -986,7 +985,6 @@ function toClientTransaction(
     userId: typeof data.userId === "string" ? data.userId : "",
     userName:
       typeof data.userName === "string" ? data.userName : "Participante",
-    pixCode: optionalString(data.pixCode),
     barCode: optionalString(data.barCode),
     observation: optionalString(data.observation),
     accountId: optionalString(data.accountId),
