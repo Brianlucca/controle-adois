@@ -1,30 +1,32 @@
 import {
+  CalendarDays,
   CalendarPlus,
   Check,
+  ChevronDown,
   Copy,
   FileText,
   Pencil,
   PieChart,
   Repeat2,
+  Tag,
   Trash2,
+  UserRound,
+  WalletCards,
 } from "lucide-react";
 import { BrandIcon } from "@/components/brand-icon";
-import { ExpenseAllocationSummary } from "@/components/finance/expense-allocation-summary";
 import {
   formatPaidAtDate,
   TransactionStatusBadge,
 } from "@/components/finance/transaction-status-badge";
 import { Button } from "@/components/ui/button";
-import type { WorkspaceParticipant } from "@/contexts/workspace-context";
-import { Transaction, TransactionStatus } from "@/lib/types";
 import { getLocalDateKey } from "@/lib/finance/date";
-import { isOverduePendingExpense } from "@/lib/finance/transaction-calculations";
 import type { FinancialAccountOption } from "@/lib/finance/account-types";
+import { isOverduePendingExpense } from "@/lib/finance/transaction-calculations";
+import { Transaction, TransactionStatus } from "@/lib/types";
 import { createGoogleCalendarLink, formatDate } from "@/lib/utils";
 
 interface TransactionDetailsModalContentProps {
   transaction: Transaction;
-  participants: WorkspaceParticipant[];
   copiedField: string | null;
   canRedeemInvestment: boolean;
   account?: FinancialAccountOption;
@@ -39,7 +41,6 @@ interface TransactionDetailsModalContentProps {
 
 export function TransactionDetailsModalContent({
   transaction,
-  participants,
   copiedField,
   canRedeemInvestment,
   account,
@@ -54,218 +55,186 @@ export function TransactionDetailsModalContent({
   const todayKey = getLocalDateKey(new Date());
   const isOverdue = isOverduePendingExpense(transaction, todayKey);
   const paidDateLabel = formatPaidAtDate(transaction.paidAt);
+  const statusLabel =
+    transaction.status === "pending"
+      ? isOverdue
+        ? "Vencida"
+        : transaction.type === "income"
+          ? "A receber"
+          : "A pagar"
+      : transaction.type === "income"
+        ? "Recebida"
+        : "Paga";
+
   return (
-    <div className="space-y-4 pb-2 text-[#292a30]">
-      <div
-        className={`overflow-hidden rounded-lg border p-4 ${
-          transaction.type === "income"
-            ? "border-[#cce9de] bg-[#f2faf7]"
-            : "border-[#f0d3cf] bg-[#fff5f3]"
-        }`}
-      >
-        <div className="flex items-start gap-3">
+    <div className="space-y-5 pb-2 text-[#132743]">
+      <section className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
           <BrandIcon
             description={transaction.description}
             category={transaction.category}
             type={transaction.type}
-            className="h-12 w-12 shrink-0 rounded-xl bg-white ring-1 ring-[#e8e5e9]"
+            className="h-12 w-12 shrink-0 rounded-xl bg-[#f7f9fc] ring-1 ring-[#e2e7ef]"
           />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-bold text-[#292a30]">
-              {transaction.description}
-            </p>
-            <p className="mt-1 text-xs font-medium text-slate-500">
-              {transaction.category} -{" "}
-              {transaction.type === "income" ? "Entrada" : "Saída"}
-            </p>
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold">{transaction.description}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-[#718096]">{transaction.category}</span>
+              <TransactionStatusBadge
+                transaction={transaction}
+                todayKey={todayKey}
+                showPaidDate={false}
+              />
+            </div>
           </div>
         </div>
-        <div className="mt-4 flex flex-col gap-3 border-t border-[#eadfe0] pt-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <TransactionStatusBadge
-              transaction={transaction}
-              todayKey={todayKey}
-              showPaidDate={false}
-            />
-          </div>
-          <p
-            className={`font-mono text-3xl font-bold tracking-tight sm:text-right ${
-              transaction.type === "income"
-                ? "text-[#168267]"
-                : "text-[#292a30]"
-            }`}
-          >
-            {transaction.type === "expense" ? "- " : "+ "}
-            {displayValue(transaction.amount)}
-          </p>
-        </div>
-      </div>
+        <p
+          className={`shrink-0 font-mono text-3xl font-bold tracking-tight ${
+            transaction.type === "income" ? "text-[#187653]" : "text-[#132743]"
+          }`}
+        >
+          {transaction.type === "expense" ? "- " : "+ "}
+          {displayValue(transaction.amount)}
+        </p>
+      </section>
 
-      <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-        <InfoBox label="Categoria" value={transaction.category} />
-        <InfoBox label="Data" value={formatDate(transaction.dueDate)} />
-        <InfoBox
-          label="Registrado por"
-          value={transaction.userName?.split(" ")[0] || "Eu"}
+      <dl className="divide-y divide-[#e7ebf1] border-y border-[#e7ebf1]">
+        <DetailRow
+          icon={<CalendarDays size={18} />}
+          label="Data"
+          value={formatDate(transaction.dueDate)}
         />
-        <div className="min-w-0 rounded-xl border border-[#e3e1e4] bg-[#faf9fb] p-3">
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Status
-          </p>
-          <p
-            className={`font-bold ${
-              isOverdue
-                ? "text-[#c5554b]"
-                : transaction.status === "pending"
-                  ? "text-[#a96924]"
-                  : transaction.type === "income"
-                    ? "text-[#168267]"
-                    : "text-[#c5554b]"
-            }`}
-          >
-            {transaction.status === "pending"
-              ? "Pendente"
-              : transaction.type === "income"
-                ? "Recebido"
-                : "Pago"}
-          </p>
-          {transaction.status === "paid" && paidDateLabel && (
-            <p className="mt-1 text-[10px] font-medium text-[#858891]">
-              em {paidDateLabel}
-            </p>
-          )}
-        </div>
-      </div>
-      {account && (
-        <div className="grid grid-cols-1">
-          <InfoBox label="Conta movimentada" value={account.name} />
-        </div>
-      )}
-      <ExpenseAllocationSummary
-        transaction={transaction}
-        participants={participants}
-        account={account}
-      />
-      <CopyableCode
-        label="ID da transação"
-        value={transaction.id}
-        field="transactionId"
-        copiedField={copiedField}
-        color="slate"
-        onCopy={onCopy}
-      />
+        <DetailRow
+          icon={<WalletCards size={18} />}
+          label="Conta"
+          value={account?.name || "Sem conta vinculada"}
+        />
+        <DetailRow
+          icon={<Tag size={18} />}
+          label="Status"
+          value={
+            transaction.status === "paid" && paidDateLabel
+              ? `${statusLabel} em ${paidDateLabel}`
+              : statusLabel
+          }
+          valueClassName={isOverdue ? "text-[#bd4f43]" : undefined}
+        />
+        <DetailRow
+          icon={<UserRound size={18} />}
+          label="Registrado por"
+          value={transaction.userName?.split(" ")[0] || "Você"}
+        />
+      </dl>
 
       {transaction.observation && (
-        <div className="rounded-xl border border-[#e3e1e4] bg-[#faf9fb] p-4">
-          <div className="mb-2 flex items-center gap-2 text-slate-500">
-            <FileText size={14} />
-            <span className="text-[10px] font-bold uppercase tracking-wider">
-              Observações
-            </span>
-          </div>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#55575f]">
+        <section className="border-t border-[#e7ebf1] pt-4">
+          <h4 className="flex items-center gap-2 text-sm font-bold">
+            <FileText size={17} className="text-[#718096]" />
+            Observação
+          </h4>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#5e6c80]">
             {transaction.observation}
           </p>
-        </div>
+        </section>
       )}
 
       {transaction.isRecurrent && (
-        <div className="rounded-lg border border-[#d7d2ff] bg-[#f3f1ff] p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500 text-white">
-                <Repeat2 size={18} />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-[#292a30]">
-                  Transação recorrente
-                </p>
-                <p className="text-xs text-[#716bb8]">
-                  {transaction.recurrenceIndex && transaction.recurrenceTotal
-                    ? `${transaction.recurrenceIndex} de ${transaction.recurrenceTotal}`
-                    : "Série mensal ativa"}
-                </p>
-              </div>
+        <section className="flex flex-col gap-3 rounded-xl bg-[#f7f9fc] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#eef3ff] text-[#3767e8]">
+              <Repeat2 size={17} />
+            </span>
+            <div>
+              <p className="text-sm font-bold">Lançamento recorrente</p>
+              <p className="text-sm text-[#718096]">
+                {transaction.recurrenceIndex && transaction.recurrenceTotal
+                  ? `${transaction.recurrenceIndex} de ${transaction.recurrenceTotal}`
+                  : "Série mensal ativa"}
+              </p>
             </div>
-            <Button
-              type="button"
-              variant="destructive"
-              className="h-10 border border-[#f0d3cf] bg-[#fff0ef] px-3 text-[#b84e45] hover:bg-[#ffe7e4]"
-              onClick={() => onDeleteRecurrence(transaction.id)}
-            >
-              <Trash2 size={14} className="mr-2" />
-              Excluir recorrência
-            </Button>
           </div>
+          <button
+            type="button"
+            className="text-left text-sm font-semibold text-[#bd4f43] hover:underline"
+            onClick={() => onDeleteRecurrence(transaction.id)}
+          >
+            Excluir série
+          </button>
+        </section>
+      )}
+
+      {transaction.barCode && (
+        <section className="space-y-2 border-t border-[#e7ebf1] pt-4">
+          <h4 className="text-sm font-bold">Dados para pagamento</h4>
+          <CopyableCode
+            label="Boleto"
+            value={transaction.barCode}
+            field="barCode"
+            copiedField={copiedField}
+            onCopy={onCopy}
+          />
+        </section>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {transaction.type === "expense" && transaction.status === "pending" && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 rounded-xl border-[#d9e0ea] bg-white text-[#5e6c80]"
+            onClick={() => {
+              const link = createGoogleCalendarLink(
+                transaction.description,
+                transaction.dueDate,
+                transaction.amount,
+                transaction.observation,
+              );
+              window.open(link, "_blank");
+            }}
+          >
+            <CalendarPlus size={16} className="mr-2" /> Adicionar à agenda
+          </Button>
+        )}
+        {canRedeemInvestment && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 rounded-xl border-[#d9e0ea] bg-white text-[#5e6c80]"
+            onClick={() => onRedeemInvestment(transaction)}
+          >
+            <PieChart size={16} className="mr-2" /> Resgatar valor
+          </Button>
+        )}
+      </div>
+
+      <details className="group border-t border-[#e7ebf1] pt-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg py-2 text-sm font-semibold text-[#718096]">
+          Informações técnicas
+          <ChevronDown size={17} className="transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-2">
+          <CopyableCode
+            label="ID"
+            value={transaction.id}
+            field="transactionId"
+            copiedField={copiedField}
+            onCopy={onCopy}
+          />
         </div>
-      )}
+      </details>
 
-      {(transaction.pixCode || transaction.barCode) && (
-        <div className="space-y-2">
-          {transaction.pixCode && (
-            <CopyableCode
-              label="Pix"
-              value={transaction.pixCode}
-              field="pix"
-              copiedField={copiedField}
-              color="indigo"
-              onCopy={onCopy}
-            />
-          )}
-          {transaction.barCode && (
-            <CopyableCode
-              label="Boleto"
-              value={transaction.barCode}
-              field="barCode"
-              copiedField={copiedField}
-              color="slate"
-              onCopy={onCopy}
-            />
-          )}
-        </div>
-      )}
-
-      {canRedeemInvestment && (
+      <div className="sticky bottom-0 -mx-4 grid grid-cols-[1fr_1.35fr_auto] gap-2 border-t border-[#e7ebf1] bg-white px-4 pb-1 pt-4 sm:static sm:mx-0 sm:px-0">
         <Button
-          className="h-11 w-full rounded-lg border border-emerald-500/40 bg-emerald-600 font-bold text-white shadow-lg shadow-emerald-900/20 hover:bg-emerald-700"
-          onClick={() => onRedeemInvestment(transaction)}
-        >
-          <PieChart size={18} className="mr-2" /> Resgatar Valor
-        </Button>
-      )}
-
-      {transaction.type === "expense" && transaction.status === "pending" && (
-        <Button
+          type="button"
           variant="outline"
-          className="h-11 w-full rounded-xl border-[#dedce1] bg-white text-[#55575f] hover:bg-[#f7f6f8]"
-          onClick={() => {
-            const link = createGoogleCalendarLink(
-              transaction.description,
-              transaction.dueDate,
-              transaction.amount,
-              transaction.observation,
-            );
-            window.open(link, "_blank");
-          }}
-        >
-          <CalendarPlus size={16} className="mr-2" /> Adicionar ao Google Agenda
-        </Button>
-      )}
-
-      <div className="grid grid-cols-3 gap-2 border-t border-[#e6e3e7] pt-4">
-        <Button
-          className="h-12 rounded-xl border border-[#dedce1] bg-white text-xs font-bold text-[#34363c] hover:bg-[#f5f4f6] sm:text-sm"
+          className="h-12 rounded-xl border-[#d9e0ea] bg-white font-bold text-[#132743]"
           onClick={onStartEdit}
         >
-          <Pencil size={16} className="mr-1.5" /> Editar
+          <Pencil size={16} className="mr-2" /> Editar
         </Button>
-
         <Button
-          className={`h-12 rounded-xl text-xs font-bold text-white sm:text-sm ${
-            transaction.type === "income"
-              ? "bg-[#168267] shadow-[0_8px_20px_-12px_#168267] hover:bg-[#126e58]"
-              : "bg-[#635bff] shadow-[0_8px_20px_-12px_#635bff] hover:bg-[#544ce0]"
-          }`}
+          type="button"
+          className="h-12 rounded-xl bg-[#3767e8] font-bold text-white hover:bg-[#2854cf]"
           onClick={() =>
             onStatusChange(
               transaction.id,
@@ -274,15 +243,16 @@ export function TransactionDetailsModalContent({
           }
         >
           {transaction.status === "paid"
-            ? "Pendente"
+            ? "Marcar pendente"
             : transaction.type === "income"
-              ? "Receber"
-              : "Pagar"}
+              ? "Marcar recebida"
+              : "Marcar paga"}
         </Button>
-
         <Button
-          variant="destructive"
-          className="h-12 rounded-lg border border-[#f0d3cf] bg-[#fff0ef] px-0 text-[#b84e45] hover:bg-[#ffe7e4]"
+          type="button"
+          variant="ghost"
+          aria-label="Excluir movimentação"
+          className="h-12 w-12 rounded-xl text-[#bd4f43] hover:bg-[#fff1ef] hover:text-[#a93f34]"
           onClick={() => onDelete(transaction.id)}
         >
           <Trash2 size={18} />
@@ -292,13 +262,24 @@ export function TransactionDetailsModalContent({
   );
 }
 
-function InfoBox({ label, value }: { label: string; value: string }) {
+function DetailRow({
+  icon,
+  label,
+  value,
+  valueClassName,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  valueClassName?: string;
+}) {
   return (
-    <div className="min-w-0 rounded-xl border border-[#e3e1e4] bg-[#faf9fb] p-3">
-      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-        {label}
-      </p>
-      <p className="truncate font-bold text-[#292a30]">{value}</p>
+    <div className="grid grid-cols-[24px_110px_minmax(0,1fr)] items-center gap-2 py-3 text-sm">
+      <span className="text-[#9aa6b6]">{icon}</span>
+      <dt className="font-medium text-[#718096]">{label}</dt>
+      <dd className={`truncate text-right font-semibold text-[#132743] ${valueClassName || ""}`}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -308,48 +289,29 @@ function CopyableCode({
   value,
   field,
   copiedField,
-  color,
   onCopy,
 }: {
   label: string;
   value: string;
   field: string;
   copiedField: string | null;
-  color: "indigo" | "slate";
   onCopy: (text: string, field: string) => void;
 }) {
-  const isIndigo = color === "indigo";
-
   return (
-    <div
-      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-3 ${
-        isIndigo
-          ? "border-[#d7d2ff] bg-[#f3f1ff]"
-          : "border-[#e3e1e4] bg-[#faf9fb]"
-      }`}
-    >
-      <span
-        className={`rounded-md px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-          isIndigo
-            ? "bg-[#e5e1ff] text-[#5d55dd]"
-            : "bg-[#eeecf0] text-[#656870]"
-        }`}
-      >
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-[#f7f9fc] p-3">
+      <span className="rounded-md bg-white px-2 py-1 text-sm font-bold text-[#5e6c80]">
         {label}
       </span>
-      <p className="truncate font-mono text-xs text-[#55575f]">{value}</p>
+      <p className="truncate font-mono text-sm text-[#5e6c80]">{value}</p>
       <Button
+        type="button"
         size="sm"
         variant="ghost"
-        className={`h-9 px-2 transition-all ${
-          isIndigo
-            ? "text-[#5d55dd] hover:bg-[#e5e1ff] hover:text-[#4840c5]"
-            : "text-[#55575f] hover:bg-[#eeecf0] hover:text-[#292a30]"
-        }`}
+        className="h-9 px-2 text-[#3767e8]"
         onClick={() => onCopy(value, field)}
       >
         {copiedField === field ? (
-          <span className="flex items-center gap-1 text-xs font-bold text-[#168267]">
+          <span className="flex items-center gap-1 text-sm font-bold text-[#187653]">
             <Check size={14} /> Copiado
           </span>
         ) : (
