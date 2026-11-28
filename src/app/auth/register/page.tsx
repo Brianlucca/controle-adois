@@ -117,7 +117,7 @@ export default function RegisterPage() {
         <div className="w-full max-w-[400px] mx-auto space-y-8">
           <div className="space-y-2 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 text-slate-900 mb-2 justify-center lg:justify-start">
-              <div className="rounded-xl bg-[#635bff] p-2 text-white">
+              <div className="rounded-xl border border-[#dce4f0] bg-white p-2 shadow-sm">
                 <ControleADoisMark className="h-6 w-6" />
               </div>
               <span className="font-bold text-xl tracking-tight">
@@ -255,7 +255,7 @@ export default function RegisterPage() {
             <Button
               type="submit"
               disabled={loading}
-              className="mt-2 h-12 w-full rounded-xl bg-[#635bff] text-base font-bold text-white hover:bg-[#544ce0]"
+              className="mt-2 h-12 w-full rounded-xl bg-[#3767e8] text-base font-bold text-white hover:bg-[#2854cf]"
             >
               {loading ? (
                 <Loader2 className="animate-spin" />
@@ -288,7 +288,7 @@ export default function RegisterPage() {
           <div className="mb-8">
             <h2 className="text-5xl font-bold leading-tight mb-6">
               Planejem juntos. <br />
-              <span className="text-indigo-400">Conquistem juntos.</span>
+              <span className="text-teal-500">Conquistem juntos.</span>
             </h2>
             <p className="text-lg text-slate-300 leading-relaxed font-light">
               Reúna receitas, despesas, contas e investimentos em um espaço
@@ -297,7 +297,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="flex items-center gap-4 text-sm text-slate-400 font-medium tracking-wider uppercase">
-            <div className="h-px w-12 bg-indigo-500"></div>
+            <div className="h-px w-12 bg-teal-600"></div>
             Finanças compartilhadas
           </div>
         </div>
