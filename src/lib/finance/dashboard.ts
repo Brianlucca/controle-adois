@@ -9,6 +9,12 @@ export interface DashboardChartPoint {
   dateSort: number;
 }
 
+export interface DashboardCategoryPoint {
+  [key: string]: string | number;
+  name: string;
+  value: number;
+}
+
 export function calculateDashboardData(
   periodTransactions: Transaction[],
   budgetLimit: number,
@@ -67,6 +73,25 @@ export function calculateDashboardData(
     (a, b) => a.dateSort - b.dateSort
   );
 
+  const categoryMap = periodTransactions.reduce<Record<string, number>>(
+    (accumulator, transaction) => {
+      if (transaction.type !== "expense" || transaction.status !== "paid") {
+        return accumulator;
+      }
+
+      const category = transaction.category?.trim() || "Sem categoria";
+      accumulator[category] =
+        (accumulator[category] || 0) + (Number(transaction.amount) || 0);
+      return accumulator;
+    },
+    {},
+  );
+
+  const categoryData: DashboardCategoryPoint[] = Object.entries(categoryMap)
+    .map(([name, value]) => ({ name, value }))
+    .sort((left, right) => right.value - left.value)
+    .slice(0, 5);
+
   const recentTransactions = [...snapshotTransactions]
     .sort(
       (a, b) =>
@@ -95,6 +120,7 @@ export function calculateDashboardData(
     budgetPercent,
     budgetColor,
     chartData,
+    categoryData,
     recentTransactions,
     upcomingBills,
   };
