@@ -6,17 +6,13 @@ import {
   ArchiveRestore,
   ArrowRight,
   ArrowRightLeft,
-  Banknote,
   Landmark,
   Loader2,
   Pencil,
-  PiggyBank,
   Plus,
   RotateCcw,
-  TrendingUp,
   Trash2,
   Users,
-  WalletCards,
 } from "lucide-react";
 import {
   archiveFinancialAccount,
@@ -29,6 +25,8 @@ import {
   updateFinancialAccount,
 } from "@/actions/account-actions";
 import { AccountFormPanel } from "@/components/accounts/account-form-panel";
+import { BankBrandIcon } from "@/components/accounts/bank-brand-icon";
+import { PersonalPixKeys } from "@/components/accounts/personal-pix-keys";
 import { TransferFormPanel } from "@/components/accounts/transfer-form-panel";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/contexts/preferences-context";
@@ -233,7 +231,7 @@ export default function AccountsPage() {
           </Button>
           <Button
             onClick={openNewAccountPanel}
-            className="h-11 bg-[#635bff] text-white hover:bg-[#544ce0]"
+            className="h-11 bg-[#3767e8] text-white hover:bg-[#2854cf]"
           >
             <Plus size={17} className="mr-2" /> Nova conta
           </Button>
@@ -303,7 +301,7 @@ export default function AccountsPage() {
 
         {loading || loadedWorkspaceId !== activeWorkspace?.id ? (
           <div className="app-card grid min-h-56 place-items-center">
-            <Loader2 className="animate-spin text-[#635bff]" />
+            <Loader2 className="animate-spin text-[#3767e8]" />
           </div>
         ) : activeAccounts.length ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -325,7 +323,7 @@ export default function AccountsPage() {
           </div>
         ) : (
           <div className="app-card px-6 py-14 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#eeebff] text-[#635bff]">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#eef3ff] text-[#3767e8]">
               <Landmark size={25} />
             </span>
             <h2 className="mt-4 text-lg font-extrabold">Cadastre a primeira conta</h2>
@@ -334,13 +332,17 @@ export default function AccountsPage() {
             </p>
             <Button
               onClick={openNewAccountPanel}
-              className="mt-5 bg-[#635bff] text-white hover:bg-[#544ce0]"
+              className="mt-5 bg-[#3767e8] text-white hover:bg-[#2854cf]"
             >
               <Plus size={16} className="mr-2" /> Criar primeira conta
             </Button>
           </div>
         )}
       </section>
+
+      {!loading && loadedWorkspaceId === activeWorkspace?.id && (
+        <PersonalPixKeys accounts={accounts} />
+      )}
 
       <section className="app-card overflow-hidden">
         <div className="app-card-header">
@@ -358,7 +360,7 @@ export default function AccountsPage() {
               );
               return (
                 <div key={transfer.id} className="flex items-center gap-3 py-4">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eeebff] text-[#635bff]">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eef3ff] text-[#3767e8]">
                     <ArrowRightLeft size={17} />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -374,12 +376,12 @@ export default function AccountsPage() {
                   <div className="shrink-0 text-right">
                     <p className="text-sm font-extrabold">{displayValue(transfer.amount)}</p>
                     {transfer.reversedAt ? (
-                      <span className="text-[10px] font-bold uppercase text-[#a2a3aa]">Estornada</span>
+                      <span className="text-xs font-bold uppercase text-[#858790]">Estornada</span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handleReverse(transfer)}
-                        className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold uppercase text-[#b75a50] hover:text-[#963e36]"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-bold uppercase text-[#b75a50] hover:text-[#963e36]"
                       >
                         <RotateCcw size={11} /> Estornar
                       </button>
@@ -438,17 +440,17 @@ function Summary({
     <div
       className={`rounded-2xl border p-5 ${
         featured
-          ? "border-[#d7d2ff] bg-[#eeebff]"
+          ? "border-[#d7e2ff] bg-[#eef3ff]"
           : "border-[#e4e2e5] bg-white"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#858790]">
+        <p className="text-xs font-bold uppercase tracking-[.12em] text-[#65738a]">
           {label}
         </p>
         {participantCount !== undefined && (
           <span
-            className="inline-flex items-center gap-1 rounded-full bg-[#f1efff] px-2 py-1 text-[10px] font-bold text-[#5d55dd]"
+            className="inline-flex items-center gap-1 rounded-full bg-[#f1f5ff] px-2 py-1 text-xs font-bold text-[#3767e8]"
             title={`${participantCount} participante${participantCount === 1 ? "" : "s"} além de você`}
           >
             <Users size={12} aria-hidden="true" /> {participantCount}
@@ -480,9 +482,11 @@ function AccountCard({
   return (
     <article className={`app-card p-5 ${account.archivedAt ? "opacity-65" : ""}`}>
       <div className="flex items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#eeebff] text-[#635bff]">
-          <AccountTypeIcon type={account.type} />
-        </span>
+        <BankBrandIcon
+          institutionName={account.institutionName}
+          type={account.type}
+          className="h-11 w-11"
+        />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-extrabold">{account.name}</h3>
           <p className="mt-1 truncate text-xs text-[#8b8d95]">
@@ -497,7 +501,7 @@ function AccountCard({
                 aria-label={`Editar ${account.name}`}
                 title="Editar conta"
                 onClick={onEdit}
-                className="rounded-lg p-2 text-[#777a83] hover:bg-[#f4f2f5] hover:text-[#5d55dd]"
+                className="rounded-lg p-2 text-[#777a83] hover:bg-[#f4f2f5] hover:text-[#3767e8]"
               >
                 <Pencil size={15} />
               </button>
@@ -535,10 +539,10 @@ function AccountCard({
         {displayValue(account.currentBalance)}
       </p>
       <div className="mt-3 flex flex-wrap gap-1.5">
-        <span className="rounded-md bg-[#f3f2f4] px-2 py-1 text-[10px] font-bold text-[#73757e]">
+        <span className="rounded-md bg-[#f3f2f4] px-2 py-1 text-xs font-bold text-[#65738a]">
           {ACCOUNT_TYPE_LABELS[account.type]}
         </span>
-        <span className="rounded-md bg-[#eeebff] px-2 py-1 text-[10px] font-bold text-[#5d55dd]">
+        <span className="rounded-md bg-[#eef3ff] px-2 py-1 text-xs font-bold text-[#3767e8]">
           {ownershipLabel}
         </span>
       </div>
@@ -547,7 +551,7 @@ function AccountCard({
           type="button"
           variant="outline"
           onClick={onUnarchive}
-          className="mt-4 h-9 w-full border-[#dcd9e4] bg-white text-xs font-bold text-[#5d55dd] hover:bg-[#f5f3ff]"
+          className="mt-4 h-9 w-full border-[#dcd9e4] bg-white text-xs font-bold text-[#3767e8] hover:bg-[#f1f7f5]"
         >
           <ArchiveRestore size={14} className="mr-2" /> Desarquivar
         </Button>
@@ -571,11 +575,4 @@ function getAccountOwnerLabel(
     ownershipOptions.find((option) => option.id === account.ownerUserId)?.label ||
     "Participante"
   );
-}
-
-function AccountTypeIcon({ type }: { type: FinancialAccount["type"] }) {
-  if (type === "savings") return <PiggyBank size={20} />;
-  if (type === "cash") return <Banknote size={20} />;
-  if (type === "investment") return <TrendingUp size={20} />;
-  return <WalletCards size={20} />;
 }
