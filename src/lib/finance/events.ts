@@ -1,2 +1,5 @@
 export const ACCOUNT_BALANCES_REPAIRED_EVENT =
   "controle-adois:account-balances-repaired";
+
+export const FINANCIAL_CATEGORIES_CHANGED_EVENT =
+  "controle-adois:financial-categories-changed";
