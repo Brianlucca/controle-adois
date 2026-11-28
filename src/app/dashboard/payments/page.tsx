@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useFinance } from "@/hooks/use-finance";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,8 +13,8 @@ import {
   Copy,
   CalendarClock,
   AlertTriangle,
-  QrCode,
   Barcode,
+  Plus,
 } from "lucide-react";
 
 export default function PaymentsPage() {
@@ -26,10 +27,9 @@ export default function PaymentsPage() {
     .filter((t) => {
       const isExpense = t.type === "expense";
       const isPending = t.status === "pending";
-      const hasPix = t.pixCode && t.pixCode.trim().length > 5;
       const hasBarCode = t.barCode && t.barCode.trim().length > 5;
 
-      return isExpense && isPending && (hasPix || hasBarCode);
+      return isExpense && isPending && hasBarCode;
     })
     .sort(
       (a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime(),
@@ -56,6 +56,7 @@ export default function PaymentsPage() {
 
   const handlePay = async (id: string) => {
     if (payingId) return;
+    if (!window.confirm("Você concluiu este Pix ou boleto no aplicativo do banco? Só confirme depois do pagamento real.")) return;
 
     setPayingId(id);
     await updateTransactionStatus(id, "paid");
@@ -94,17 +95,17 @@ export default function PaymentsPage() {
     );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-24 animate-in fade-in duration-500">
+    <div className="space-y-5 pb-12 animate-in fade-in duration-500">
       <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="app-kicker">Contas & Pix</p>
+          <p className="app-kicker">Contas a pagar</p>
           <h2 className="app-title mt-1">Pagamentos pendentes</h2>
           <p className="mt-1 text-sm text-[#71747d]">
-            Mostrando todos os boletos e pix pendentes, independente da data.
+            Boletos pendentes organizados para pagamento e confirmação.
           </p>
         </div>
-        <div className="w-full rounded-2xl border border-[#dedbe9] bg-[#f0efff] p-4 text-left md:w-auto md:min-w-[200px] md:text-right">
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-[#7e818a]">
+        <div className="w-full rounded-2xl border border-[#dedbe9] bg-[#f1f5ff] p-4 text-left md:w-auto md:min-w-[200px] md:text-right">
+          <p className="mb-1 text-xs font-bold uppercase tracking-widest text-[#65738a]">
             Total a Pagar
           </p>
           <p className="text-2xl font-bold tracking-tight text-[#27282e]">
@@ -115,16 +116,45 @@ export default function PaymentsPage() {
 
       <div className="space-y-4">
         {bills.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#dfdde1] bg-white py-20">
-            <div className="mb-4 rounded-2xl bg-[#e9f8f2] p-4 text-[#168267]">
-              <CheckCircle2 size={40} className="text-emerald-500" />
+          <section className="app-card overflow-hidden">
+            <div className="grid lg:grid-cols-[1.15fr_.85fr]">
+              <div className="flex flex-col justify-center p-7 sm:p-10">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e9f8f2] text-[#168267]">
+                  <CheckCircle2 size={25} />
+                </div>
+                <p className="app-kicker mt-6">Nenhuma pendência</p>
+                <h3 className="mt-1 text-2xl font-bold tracking-[-.03em] text-[#132743]">
+                  Tudo em dia por aqui
+                </h3>
+                <p className="mt-3 max-w-xl text-base leading-7 text-[#5f6d80]">
+                  Quando uma saída pendente tiver código de barras, ela aparecerá
+                  aqui pronta para copiar e marcar como paga.
+                </p>
+              </div>
+              <div className="border-t border-[#e2e7ef] bg-[#f4f7fc] p-7 sm:p-10 lg:border-l lg:border-t-0">
+                <h4 className="font-bold text-[#132743]">
+                  Quer pagar por esta tela?
+                </h4>
+                <ol className="mt-4 space-y-3 text-sm leading-6 text-[#5f6d80]">
+                  <li className="flex gap-3">
+                    <span className="font-bold text-[#3767e8]">1.</span>
+                    Crie uma saída com status “A pagar”.
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="font-bold text-[#3767e8]">2.</span>
+                    Abra “Mais opções” e informe o código de barras.
+                  </li>
+                </ol>
+                <Link
+                  href="/dashboard/transactions?new=1"
+                  className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#3767e8] px-4 text-sm font-bold text-white shadow-[0_12px_28px_-16px_rgba(55,103,232,.7)] transition hover:bg-[#2854cf]"
+                >
+                  <Plus size={17} />
+                  Adicionar conta a pagar
+                </Link>
+              </div>
             </div>
-            <h3 className="text-lg font-bold text-[#27282e]">Tudo em dia!</h3>
-            <p className="mt-2 max-w-md px-6 text-center text-sm text-[#71747d]">
-              Você não tem nenhuma conta pendente com código de barras ou Pix
-              cadastrado.
-            </p>
-          </div>
+          </section>
         ) : (
           bills.map((bill) => {
             const status = getUrgency(bill.dueDate);
@@ -155,7 +185,7 @@ export default function PaymentsPage() {
                       <div className="absolute -right-3 bottom-6 hidden h-6 w-6 rounded-full border border-[#e3e1e4] bg-[#f7f6f3] lg:block" />
 
                       <div className="text-left lg:text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-widest text-[#92949c]">
+                        <p className="text-xs font-bold uppercase tracking-widest text-[#858790]">
                           Vence
                         </p>
                         <p className="mt-1 text-3xl font-black leading-none text-[#27282e]">
@@ -170,7 +200,7 @@ export default function PaymentsPage() {
                       </div>
 
                       <div
-                        className={`flex h-8 items-center gap-1 rounded-md border px-2.5 text-[10px] font-bold ${status.color}`}
+                        className={`flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-bold ${status.color}`}
                       >
                         {status.icon} {status.label}
                       </div>
@@ -179,10 +209,10 @@ export default function PaymentsPage() {
                     <div className="invoice-body-section min-w-0 p-4 sm:p-5">
                       <div className="min-w-0">
                         <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                          <span className="rounded-md border border-[#d8d4ff] bg-[#f1efff] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#635bff]">
+                          <span className="rounded-md border border-[#d7e2ff] bg-[#f1f5ff] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#3767e8]">
                             Documento
                           </span>
-                          <span className="rounded-md border border-[#e3e1e4] bg-[#f7f6f8] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#71747d]">
+                          <span className="rounded-md border border-[#e3e1e4] bg-[#f7f6f8] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#65738a]">
                             Pendente
                           </span>
                         </div>
@@ -195,48 +225,13 @@ export default function PaymentsPage() {
                       </div>
 
                       <div className="mt-4 space-y-2.5">
-                        {bill.pixCode && bill.pixCode.trim().length > 5 && (
-                          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 sm:grid-cols-[auto_minmax(0,1fr)_108px]">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-[#d8d4ff] bg-[#f1efff]">
-                              <QrCode size={17} className="text-[#635bff]" />
-                            </div>
-                            <div className="min-w-0 rounded-lg border border-[#e3e1e4] bg-white px-3 py-2">
-                              <p className="text-[9px] font-bold uppercase tracking-wider text-[#92949c]">
-                                Pix
-                              </p>
-                              <p className="block w-full truncate font-mono text-sm leading-5 text-[#292a30]">
-                                {bill.pixCode}
-                              </p>
-                            </div>
-                            <Button
-                              size="sm"
-                              className="col-span-2 h-12 rounded-lg border border-[#635bff] bg-[#635bff] px-3 text-[#fff] shadow-[0_8px_18px_-10px_rgba(99,91,255,0.75)] hover:bg-[#554cf0] sm:col-span-1"
-                              onClick={() =>
-                                handleCopy(bill.pixCode!, bill.id + "pix")
-                              }
-                              disabled={isPaying}
-                            >
-                              {copiedId === bill.id + "pix" ? (
-                                <CheckCircle2 size={16} />
-                              ) : (
-                                <Copy size={16} />
-                              )}
-                              <span className="ml-2 text-xs">
-                                {copiedId === bill.id + "pix"
-                                  ? "Copiado"
-                                  : "Copiar"}
-                              </span>
-                            </Button>
-                          </div>
-                        )}
-
                         {bill.barCode && bill.barCode.trim().length > 5 && (
                           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 sm:grid-cols-[auto_minmax(0,1fr)_108px]">
                             <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-[#e3e1e4] bg-[#f7f6f8]">
                               <Barcode size={17} className="text-[#71747d]" />
                             </div>
                             <div className="min-w-0 rounded-lg border border-[#e3e1e4] bg-white px-3 py-2">
-                              <p className="text-[9px] font-bold uppercase tracking-wider text-[#92949c]">
+                              <p className="text-xs font-bold uppercase tracking-wider text-[#858790]">
                                 Linha digitável
                               </p>
                               <p className="block w-full truncate font-mono text-sm leading-5 tracking-wide text-[#292a30]">
@@ -273,7 +268,7 @@ export default function PaymentsPage() {
 
                     <div className="invoice-body-section flex flex-col justify-between gap-4 border-t border-dashed border-[#d9d7dc] bg-[#faf9fb] p-4 lg:border-l lg:border-t-0 lg:p-5">
                       <div>
-                        <p className="text-[9px] font-bold uppercase tracking-widest text-[#92949c]">
+                        <p className="text-xs font-bold uppercase tracking-widest text-[#858790]">
                           Valor
                         </p>
                         <p className="mt-2 font-mono text-2xl font-black text-[#27282e]">
@@ -287,7 +282,7 @@ export default function PaymentsPage() {
                         disabled={Boolean(payingId)}
                       >
                         <CheckCircle2 size={16} className="mr-2" />
-                        {isPaying ? "Pagando" : "Pagar"}
+                        {isPaying ? "Confirmando" : "Já paguei no banco"}
                       </Button>
                     </div>
                   </div>
