@@ -111,7 +111,7 @@ export default function CalendarPage() {
   if (loading) {
     return (
       <div className="flex h-[calc(100vh-100px)] items-center justify-center">
-        <Loader2 className="animate-spin text-indigo-500" size={40} />
+        <Loader2 className="animate-spin text-teal-600" size={40} />
       </div>
     );
   }
@@ -219,7 +219,7 @@ export default function CalendarPage() {
               <div className="flex items-center justify-between border-b border-[#e8e6e9] bg-[#faf9fb] px-5 py-4">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                    Transações do dia
+                    Movimentações do dia
                   </p>
                   <h3 className="text-lg font-bold text-[#292a30]">
                     {selectedDayTitle}
