@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useFinance } from "@/hooks/use-finance";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DateRangeFilter } from "@/components/date-range-filter";
 import { formatCurrency } from "@/lib/utils";
+import { useWorkspace } from "@/contexts/workspace-context";
+import { calculateSpendingGoal } from "@/lib/finance/spending-goal";
 import {
   calculateReportsData,
   exportTransactionsReport,
@@ -21,6 +24,8 @@ import {
   PiggyBank,
   Layers,
   Activity,
+  AlertTriangle,
+  Target,
 } from "lucide-react";
 import {
   PieChart,
@@ -58,6 +63,20 @@ const CHART_COLORS = [
   COLORS.info,
   COLORS.slate,
 ];
+
+type EvolutionChartView = "overview" | "balance" | "flow";
+
+const EVOLUTION_CHART_VIEWS: Array<{ value: EvolutionChartView; label: string }> = [
+  { value: "overview", label: "Visão geral" },
+  { value: "balance", label: "Saldo" },
+  { value: "flow", label: "Fluxo" },
+];
+
+const formatAxisValue = (value: number) => {
+  if (value === 0) return "0";
+  if (Math.abs(value) < 1000) return String(Math.round(value));
+  return `${(value / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}k`;
+};
 
 type ChartTooltipEntry = {
   color?: string;
@@ -100,8 +119,11 @@ function ChartTooltip({
 }
 
 export default function ReportsPage() {
+  const [evolutionChartView, setEvolutionChartView] =
+    useState<EvolutionChartView>("overview");
   const {
     transactions,
+    snapshotTransactions,
     dateRange,
     setDateRange,
     loading,
@@ -111,6 +133,7 @@ export default function ReportsPage() {
     resetToFinancialCycle,
     saveFinancialCycle,
   } = useFinance();
+  const { activeWorkspace } = useWorkspace();
 
   const handleExportExcel = async () => {
     await exportTransactionsReport(transactions, dateRange);
@@ -119,6 +142,15 @@ export default function ReportsPage() {
   const reportData = useMemo(
     () => calculateReportsData(transactions),
     [transactions],
+  );
+  const spendingGoal = useMemo(
+    () =>
+      calculateSpendingGoal(
+        snapshotTransactions,
+        activeWorkspace?.budgetLimit || 0,
+        cycleRange,
+      ),
+    [activeWorkspace?.budgetLimit, cycleRange, snapshotTransactions],
   );
   const {
     totalIncome,
@@ -131,17 +163,19 @@ export default function ReportsPage() {
     topExpenses,
     pendingBills,
   } = reportData;
+  const showAccumulatedBalance = evolutionChartView !== "flow";
+  const showCashFlow = evolutionChartView !== "balance";
 
   if (loading) return null;
 
   return (
-    <div className="space-y-5 pb-24 animate-in fade-in duration-700 lg:pb-16">
+    <div className="mx-auto max-w-[1460px] space-y-5 pb-24 animate-in fade-in duration-700 lg:pb-16">
       <div className="flex flex-col items-start justify-between gap-4 xl:flex-row xl:items-end">
         <div className="space-y-2">
           <p className="app-kicker">Análise financeira</p>
-          <h1 className="app-title mt-1">Inteligência Financeira</h1>
-          <p className="text-slate-400 text-sm max-w-lg">
-            Analise métricas avançadas, entenda padrões de consumo.
+          <h1 className="app-title mt-1">Relatórios financeiros</h1>
+          <p className="max-w-lg text-sm text-[#65738a]">
+            Compare entradas, saídas, categorias e o avanço da meta do casal.
           </p>
         </div>
 
@@ -158,17 +192,50 @@ export default function ReportsPage() {
           />
           <Button
             onClick={handleExportExcel}
-            className="h-11 rounded-lg border border-indigo-500/20 bg-indigo-600 px-6 font-bold text-white shadow-lg shadow-indigo-900/20 hover:bg-indigo-500"
+            className="h-11 rounded-xl bg-[#2f66e8] px-6 font-bold text-white shadow-[0_10px_24px_rgba(47,102,232,0.2)] hover:bg-[#2456cb]"
           >
             <Download className="mr-2" size={16} /> Exportar Relatório
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="group border-white/10 bg-[#121722] transition-all hover:border-emerald-500/30">
+      {spendingGoal.limit > 0 && (
+        <section className="app-card overflow-hidden">
+          <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center sm:p-6">
+            <div>
+              <div className="flex items-center gap-2">
+                <Target size={18} className="text-[#2f66e8]" />
+                <h2 className="text-base font-extrabold text-[#102540]">Meta de gastos do ciclo</h2>
+              </div>
+              <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-[#e7ecf3]">
+                <div
+                  className={`h-full rounded-full ${spendingGoal.status === "healthy" ? "bg-[#11a683]" : spendingGoal.status === "attention" ? "bg-[#f0a34a]" : "bg-[#e05d63]"}`}
+                  style={{ width: `${Math.min(spendingGoal.usedPercentage, 100)}%` }}
+                />
+              </div>
+              <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs font-semibold text-[#65738a]">
+                <span>{formatCurrency(spendingGoal.spent)} realizados de {formatCurrency(spendingGoal.limit)}</span>
+                <span>{Math.round(spendingGoal.usedPercentage)}% utilizado</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 rounded-2xl bg-[#f4f7fb] px-4 py-3">
+              {spendingGoal.projectedPercentage > 100 && <AlertTriangle size={19} className="text-[#d45f51]" />}
+              <div>
+                <p className="text-xs font-semibold text-[#65738a]">Projeção com pendências</p>
+                <p className="mt-0.5 text-lg font-black text-[#102540]">{formatCurrency(spendingGoal.projected)}</p>
+              </div>
+              <Link href="/dashboard/workspace" className="ml-2 text-sm font-bold text-[#2456cb]">
+                Ajustar meta
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card className="group border-[#dfe5ee] bg-white shadow-[0_8px_22px_rgba(16,37,64,0.035)] transition-all hover:-translate-y-0.5 hover:border-[#cbd7e6]">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center justify-between">
+            <CardTitle className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-[#65738a]">
               Resultado do período
               <Wallet
                 size={16}
@@ -179,40 +246,40 @@ export default function ReportsPage() {
           <CardContent>
             <div
               className={`text-3xl font-bold ${
-                balance >= 0 ? "text-white" : "text-red-400"
+                balance >= 0 ? "text-[#102540]" : "text-[#c94f44]"
               }`}
             >
               {formatCurrency(balance)}
             </div>
             <div className="flex items-center gap-2 mt-2">
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">
+              <span className="rounded-full border border-[#b8e5d9] bg-[#e7f7f2] px-2 py-1 text-xs font-bold text-[#0b8d70]">
                 {savingsRate.toFixed(0)}% de margem
               </span>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="group border-indigo-500/15 bg-indigo-500/[0.06] transition-all hover:border-indigo-500/30">
+        <Card className="group border-[#d7e2ff] bg-[#f7f9ff] shadow-[0_8px_22px_rgba(16,37,64,0.035)] transition-all hover:-translate-y-0.5 hover:border-[#b9cbf5]">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center justify-between">
+            <CardTitle className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-[#65738a]">
               Investimentos Líquidos
               <PiggyBank
                 size={16}
-                className="text-indigo-500 group-hover:scale-110 transition-transform"
+                className="text-teal-600 group-hover:scale-110 transition-transform"
               />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-white">
+            <div className="text-3xl font-bold text-[#102540]">
               {formatCurrency(netInvested)}
             </div>
-            <p className="text-xs text-slate-500 mt-2">Aportes - Resgates</p>
+            <p className="mt-2 text-sm text-[#65738a]">Aportes menos resgates</p>
           </CardContent>
         </Card>
 
-        <Card className="group border-emerald-500/15 bg-emerald-500/[0.07] transition-all hover:border-emerald-500/30">
+        <Card className="group border-[#c5e9df] bg-[#f3fbf8] shadow-[0_8px_22px_rgba(16,37,64,0.035)] transition-all hover:-translate-y-0.5 hover:border-[#a9ddcf]">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center justify-between">
+            <CardTitle className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-[#65738a]">
               Entradas
               <ArrowUpRight
                 size={16}
@@ -221,18 +288,18 @@ export default function ReportsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-emerald-400">
+            <div className="text-3xl font-bold text-[#0b8d70]">
               {formatCurrency(totalIncome)}
             </div>
-            <p className="text-xs text-slate-500 mt-2">
+            <p className="mt-2 text-sm text-[#65738a]">
               Receitas totais (inclui resgates)
             </p>
           </CardContent>
         </Card>
 
-        <Card className="group border-red-500/15 bg-red-500/[0.07] transition-all hover:border-red-500/30">
+        <Card className="group border-[#f0d3cf] bg-[#fff7f6] shadow-[0_8px_22px_rgba(16,37,64,0.035)] transition-all hover:-translate-y-0.5 hover:border-[#e8bbb6]">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center justify-between">
+            <CardTitle className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-[#65738a]">
               Saídas
               <ArrowDownRight
                 size={16}
@@ -241,11 +308,11 @@ export default function ReportsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-red-400">
+            <div className="text-3xl font-bold text-[#c94f44]">
               {formatCurrency(totalExpense)}
             </div>
             <div className="flex items-center gap-2 mt-2">
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 font-bold">
+              <span className="rounded-full border border-[#efc5c1] bg-white px-2 py-1 text-xs font-bold text-[#b94740]">
                 Saídas confirmadas no período
               </span>
             </div>
@@ -254,111 +321,156 @@ export default function ReportsPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <div className="flex min-h-[380px] flex-col overflow-hidden rounded-lg border border-white/10 bg-[#121722] shadow-xl shadow-black/10 lg:col-span-2">
-          <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.01] p-4 sm:p-5">
+        <div className="flex min-h-[380px] flex-col overflow-hidden rounded-2xl border border-[#dfe5ee] bg-white shadow-[0_10px_26px_rgba(16,37,64,0.04)] lg:col-span-2">
+          <div className="flex flex-col gap-4 border-b border-[#edf0f5] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-indigo-500/10 rounded-xl text-indigo-400">
+              <div className="rounded-xl bg-[#e7f7f2] p-2 text-[#0b8d70]">
                 <Activity size={20} />
               </div>
               <div>
-                <h3 className="font-bold text-white text-lg">
-                  Evolução Patrimonial
+                <h3 className="text-lg font-extrabold text-[#102540]">
+                  Evolução financeira
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Comparativo de entradas, saídas e acúmulo (sem investimentos).
+                <p className="text-sm text-[#65738a]">
+                  Saldo acumulado e movimentações confirmadas no período.
                 </p>
               </div>
             </div>
+            <div
+              className="grid grid-cols-3 rounded-xl border border-[#dfe5ee] bg-[#f5f7fa] p-1"
+              role="group"
+              aria-label="Visualização do gráfico"
+            >
+              {EVOLUTION_CHART_VIEWS.map((view) => (
+                <button
+                  key={view.value}
+                  type="button"
+                  aria-pressed={evolutionChartView === view.value}
+                  onClick={() => setEvolutionChartView(view.value)}
+                  className={`h-8 rounded-lg px-3 text-xs font-bold transition-colors ${
+                    evolutionChartView === view.value
+                      ? "bg-white text-[#2456cb] shadow-sm"
+                      : "text-[#65738a] hover:text-[#102540]"
+                  }`}
+                >
+                  {view.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="h-[360px] w-full flex-1 p-3 sm:p-5">
+          <div className="h-[340px] w-full flex-1 px-2 pb-4 pt-3 sm:px-4 sm:pb-5">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={cumulativeData}
-                margin={{ top: 20, right: 20, bottom: 20, left: 0 }}
+                margin={{ top: 12, right: 12, bottom: 12, left: 4 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke="#334155"
-                  opacity={0.1}
+                  stroke="#dfe5ee"
                   vertical={false}
                 />
                 <XAxis
                   dataKey="displayDate"
-                  stroke="#64748b"
-                  tick={{ fontSize: 11 }}
+                  stroke="#748096"
+                  tick={{ fontSize: 11, fill: "#748096" }}
                   tickLine={false}
                   axisLine={false}
                   dy={10}
+                  minTickGap={28}
+                  interval="preserveStartEnd"
                 />
-                <YAxis
-                  yAxisId="left"
-                  stroke="#64748b"
-                  tick={{ fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(val) => `${val / 1000}k`}
-                />
-                <YAxis
-                  yAxisId="right"
-                  orientation="right"
-                  stroke="#64748b"
-                  tick={{ fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(val) => `${val / 1000}k`}
-                />
+                {showAccumulatedBalance && (
+                  <YAxis
+                    yAxisId="left"
+                    stroke="#748096"
+                    tick={{ fontSize: 11, fill: "#748096" }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={formatAxisValue}
+                    width={48}
+                  />
+                )}
+                {showCashFlow && evolutionChartView === "overview" && (
+                  <YAxis
+                    yAxisId="right"
+                    orientation="right"
+                    stroke="#748096"
+                    tick={{ fontSize: 11, fill: "#748096" }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={formatAxisValue}
+                    width={48}
+                  />
+                )}
+                {showCashFlow && evolutionChartView === "flow" && (
+                  <YAxis
+                    yAxisId="left"
+                    stroke="#748096"
+                    tick={{ fontSize: 11, fill: "#748096" }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={formatAxisValue}
+                    width={48}
+                  />
+                )}
                 <RechartsTooltip
                   content={<ChartTooltip />}
-                  cursor={{ fill: "rgba(255,255,255,0.02)" }}
+                  cursor={{ fill: "rgba(47,102,232,0.04)" }}
                 />
                 <Legend
-                  wrapperStyle={{ paddingTop: "20px" }}
+                  wrapperStyle={{ paddingTop: "16px", fontSize: "13px" }}
                   iconType="circle"
                 />
 
-                <Line
-                  yAxisId="left"
-                  type="monotone"
-                  name="Acumulado"
-                  dataKey="Acumulado"
-                  stroke={COLORS.primary}
-                  strokeWidth={3}
-                  dot={false}
-                  activeDot={{
-                    r: 5,
-                    stroke: "#c7d2fe",
-                    strokeWidth: 2,
-                    fill: COLORS.primary,
-                  }}
-                />
-                <Bar
-                  yAxisId="right"
-                  name="Receitas"
-                  dataKey="Receitas"
-                  fill={COLORS.success}
-                  radius={[4, 4, 0, 0]}
-                  barSize={20}
-                  fillOpacity={0.8}
-                />
-                <Bar
-                  yAxisId="right"
-                  name="Despesas"
-                  dataKey="Despesas"
-                  fill={COLORS.danger}
-                  radius={[4, 4, 0, 0]}
-                  barSize={20}
-                  fillOpacity={0.8}
-                />
+                {showAccumulatedBalance && (
+                  <Line
+                    yAxisId="left"
+                    type="monotone"
+                    name="Saldo acumulado"
+                    dataKey="Acumulado"
+                    stroke={COLORS.primary}
+                    strokeWidth={3}
+                    dot={false}
+                    activeDot={{
+                      r: 5,
+                      stroke: "#c7d2fe",
+                      strokeWidth: 2,
+                      fill: COLORS.primary,
+                    }}
+                  />
+                )}
+                {showCashFlow && (
+                  <Bar
+                    yAxisId={evolutionChartView === "overview" ? "right" : "left"}
+                    name="Entradas"
+                    dataKey="Receitas"
+                    fill={COLORS.success}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={18}
+                    fillOpacity={0.82}
+                  />
+                )}
+                {showCashFlow && (
+                  <Bar
+                    yAxisId={evolutionChartView === "overview" ? "right" : "left"}
+                    name="Saídas"
+                    dataKey="Despesas"
+                    fill={COLORS.danger}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={18}
+                    fillOpacity={0.82}
+                  />
+                )}
               </ComposedChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         <div className="flex flex-col">
-          <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-lg border border-white/10 bg-[#121722] shadow-xl shadow-black/10">
-            <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.01] p-4">
-              <h3 className="font-bold text-white flex items-center gap-2">
-                <Layers size={16} className="text-cyan-400" /> Distribuição
+          <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-[#dfe5ee] bg-white shadow-[0_10px_26px_rgba(16,37,64,0.04)]">
+            <div className="flex items-center justify-between border-b border-[#edf0f5] p-4">
+              <h3 className="flex items-center gap-2 font-extrabold text-[#102540]">
+                <Layers size={17} className="text-[#2f66e8]" /> Gastos por categoria
               </h3>
             </div>
             <div className="flex-1 w-full h-full">
@@ -388,8 +500,8 @@ export default function ReportsPage() {
                     layout="vertical"
                     iconType="circle"
                     wrapperStyle={{
-                      fontSize: "10px",
-                      color: "#cbd5e1",
+                      fontSize: "12px",
+                      color: "#65738a",
                       right: 10,
                     }}
                   />
@@ -401,25 +513,25 @@ export default function ReportsPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <div className="flex flex-col overflow-hidden rounded-lg border border-white/10 bg-[#121722] shadow-xl shadow-black/10">
-          <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.01] p-4 sm:p-5">
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-[#dfe5ee] bg-white shadow-[0_10px_26px_rgba(16,37,64,0.04)]">
+          <div className="flex items-center justify-between border-b border-[#edf0f5] p-4 sm:p-5">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-amber-500/10 rounded-xl text-amber-400">
+              <div className="rounded-xl bg-[#fff6e8] p-2 text-[#c57b18]">
                 <Calendar size={20} />
               </div>
               <div>
-                <h3 className="font-bold text-white text-lg">
+                <h3 className="text-lg font-extrabold text-[#102540]">
                   Contas Pendentes
                 </h3>
-                <p className="text-xs text-slate-500">Próximos vencimentos</p>
+                <p className="text-sm text-[#65738a]">Próximos vencimentos</p>
               </div>
             </div>
-            <span className="text-xs font-bold bg-amber-500/10 text-amber-400 px-3 py-1 rounded-full border border-amber-500/20">
+            <span className="rounded-full border border-[#f1d7a8] bg-[#fff6e8] px-3 py-1 text-xs font-bold text-[#a86614]">
               {pendingBills.length} a pagar
             </span>
           </div>
 
-          <div className="flex-1 p-0 bg-[#13161C] overflow-hidden flex flex-col">
+          <div className="flex flex-1 flex-col overflow-hidden bg-white p-0">
             {pendingBills.length > 0 ? (
               <div className="custom-scrollbar max-h-[300px] space-y-3 overflow-y-auto p-3 sm:p-5">
                 {pendingBills.map((t) => {
@@ -432,26 +544,26 @@ export default function ReportsPage() {
                   return (
                     <div
                       key={t.id}
-                      className="group flex items-center gap-3 rounded-lg border border-white/10 bg-[#121722] p-3 transition-all hover:border-amber-500/30 hover:bg-[#1f2229]"
+                      className="group flex items-center gap-3 rounded-xl border border-[#e3e8ef] bg-[#f8fafc] p-3 transition-all hover:border-[#e5c98f] hover:bg-[#fffaf1]"
                     >
-                      <div className="flex flex-col items-center justify-center w-12 h-12 bg-white/5 rounded-lg border border-white/5 group-hover:border-amber-500/30 group-hover:text-amber-400 transition-colors shrink-0">
+                      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border border-[#dfe5ee] bg-white text-[#46566d] transition-colors group-hover:border-[#e5c98f] group-hover:text-[#a86614]">
                         <span className="text-base font-bold leading-none">
                           {dateParts.day}
                         </span>
-                        <span className="text-[9px] font-bold opacity-60 uppercase mt-0.5">
+                        <span className="mt-0.5 text-xs font-bold uppercase opacity-70">
                           {dateParts.month}
                         </span>
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-sm font-bold text-white truncate group-hover:text-amber-400 transition-colors">
+                        <h4 className="truncate text-sm font-extrabold text-[#102540] transition-colors group-hover:text-[#a86614]">
                           {t.description}
                         </h4>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider bg-white/5 px-1.5 rounded">
+                          <span className="rounded bg-white px-1.5 text-xs font-bold uppercase tracking-wider text-[#748096]">
                             {t.category}
                           </span>
-                          <span className="text-[10px] text-slate-300 font-mono font-bold">
+                          <span className="font-mono text-xs font-bold text-[#46566d]">
                             R$ {t.amount}
                           </span>
                         </div>
@@ -460,7 +572,7 @@ export default function ReportsPage() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-9 w-9 text-slate-500 hover:text-white hover:bg-indigo-600 rounded-lg transition-all shrink-0"
+                        className="h-9 w-9 shrink-0 rounded-lg text-[#748096] transition-all hover:bg-[#edf3ff] hover:text-[#2456cb]"
                         onClick={() => {
                           const title = encodeURIComponent(
                             `Pagar: ${t.description}`,
@@ -478,11 +590,11 @@ export default function ReportsPage() {
                 })}
               </div>
             ) : (
-              <div className="h-[200px] flex flex-col items-center justify-center text-slate-500">
+              <div className="flex h-[200px] flex-col items-center justify-center text-[#65738a]">
                 <div className="bg-emerald-500/10 p-4 rounded-full mb-4 text-emerald-500">
                   <CheckCircle2 size={24} />
                 </div>
-                <p className="text-xs text-slate-500 text-center">
+                <p className="text-center text-sm text-[#65738a]">
                   Tudo pago! Nenhuma pendência.
                 </p>
               </div>
@@ -490,57 +602,57 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="flex flex-col overflow-hidden rounded-lg border border-white/10 bg-[#121722] shadow-xl shadow-black/10">
-          <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.01] p-4 sm:p-5">
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-[#dfe5ee] bg-white shadow-[0_10px_26px_rgba(16,37,64,0.04)]">
+          <div className="flex items-center justify-between border-b border-[#edf0f5] p-4 sm:p-5">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-red-500/10 rounded-xl text-red-400">
+              <div className="rounded-xl bg-[#fff1ef] p-2 text-[#c94f44]">
                 <ArrowDownRight size={20} />
               </div>
               <div>
-                <h3 className="font-bold text-white text-lg">
-                  Maiores Ofensores
+                <h3 className="text-lg font-extrabold text-[#102540]">
+                  Maiores despesas
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm text-[#65738a]">
                   Onde você gastou mais (sem investimentos).
                 </p>
               </div>
             </div>
           </div>
-          <div className="flex-1 p-0 bg-[#13161C] overflow-hidden flex flex-col">
+          <div className="flex flex-1 flex-col overflow-hidden bg-white p-0">
             {topExpenses.length > 0 ? (
               <div className="custom-scrollbar max-h-[300px] space-y-3 overflow-y-auto p-3 sm:p-5">
                 {topExpenses.map((t, idx) => (
                   <div
                     key={t.id}
-                    className="group flex items-center justify-between rounded-lg border border-white/10 bg-[#121722] p-3 transition-colors hover:bg-[#1f2229]"
+                    className="group flex items-center justify-between rounded-xl border border-[#e3e8ef] bg-[#f8fafc] p-3 transition-colors hover:border-[#efc5c1] hover:bg-[#fff7f6]"
                   >
                     <div className="flex items-center gap-4">
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs border ${
                           idx === 0
                             ? "bg-red-500/10 text-red-400 border-red-500/20"
-                            : "bg-white/5 text-slate-400 border-white/5"
+                            : "border-[#dfe5ee] bg-white text-[#65738a]"
                         }`}
                       >
                         {idx + 1}
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-white truncate max-w-[150px] group-hover:text-red-400 transition-colors">
+                        <p className="max-w-[190px] truncate text-sm font-extrabold text-[#102540] transition-colors group-hover:text-[#c94f44]">
                           {t.description}
                         </p>
-                        <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#748096]">
                           {t.category}
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono font-bold text-white text-sm bg-white/5 px-2 py-1 rounded-md border border-white/5">
+                    <span className="rounded-md border border-[#dfe5ee] bg-white px-2 py-1 font-mono text-sm font-bold text-[#102540]">
                       {formatCurrency(Number(t.amount))}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="h-[200px] flex items-center justify-center text-slate-500 text-xs">
+              <div className="flex h-[200px] items-center justify-center text-sm text-[#65738a]">
                 Sem dados suficientes.
               </div>
             )}
