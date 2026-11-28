@@ -43,6 +43,7 @@ import {
   calculateBudgetUsage,
 } from "@/lib/finance/budgets";
 import { getBahiaDateKey } from "@/lib/finance/date";
+import { FINANCIAL_CATEGORIES_CHANGED_EVENT } from "@/lib/finance/events";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const HEALTH_LABEL: Record<BudgetHealth, string> = {
@@ -60,7 +61,7 @@ const HEALTH_STYLE: Record<BudgetHealth, string> = {
 };
 
 const PROGRESS_STYLE: Record<BudgetHealth, string> = {
-  healthy: "bg-[#635bff]",
+  healthy: "bg-[#3767e8]",
   attention: "bg-[#e3a83d]",
   critical: "bg-[#df7667]",
   exceeded: "bg-[#ca5146]",
@@ -141,8 +142,18 @@ export default function BudgetsPage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadBudgets(), 0);
+    const refresh = () => void loadBudgets();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener(FINANCIAL_CATEGORIES_CHANGED_EVENT, refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener(FINANCIAL_CATEGORIES_CHANGED_EVENT, refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
       requestSequence.current += 1;
     };
   }, [loadBudgets]);
@@ -264,7 +275,7 @@ export default function BudgetsPage() {
   }
 
   async function handleDelete(budget: FinancialBudget) {
-    if (!window.confirm(`Excluir definitivamente o orçamento de ${budget.category}? Essa ação não altera as transações nem os saldos.`)) return;
+    if (!window.confirm(`Excluir definitivamente o orçamento de ${budget.category}? Essa ação não altera as movimentações nem os saldos.`)) return;
     const result = await deleteFinancialBudget(budget.id, activeWorkspace?.id);
     if (!result.success) {
       setError(
@@ -290,7 +301,7 @@ export default function BudgetsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="rounded-xl border border-[#e1dfe4] bg-white px-4 py-2.5 text-right">
-            <p className="text-[9px] font-bold uppercase tracking-wider text-[#9698a0]">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#858790]">
               Ciclo atual
             </p>
             <p className="mt-0.5 text-xs font-bold text-[#34353b]">
@@ -350,9 +361,7 @@ export default function BudgetsPage() {
       </section>
 
       {loading ? (
-        <div className="app-card grid min-h-64 place-items-center">
-          <Loader2 className="animate-spin text-[#635bff]" />
-        </div>
+        <BudgetLoadingSkeleton />
       ) : usages.length > 0 ? (
         <section className="grid gap-4 lg:grid-cols-2">
           {usages.map((usage) => (
@@ -390,7 +399,7 @@ export default function BudgetsPage() {
                   </div>
                   {effectiveCanEdit && (
                     <div className="flex shrink-0 gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={() => handleUnarchive(budget)} className="text-xs text-[#5d55dd]">
+                      <Button type="button" variant="outline" size="sm" onClick={() => handleUnarchive(budget)} className="text-xs text-[#3767e8]">
                         <ArchiveRestore size={14} className="mr-2" /> Desarquivar
                       </Button>
                       <Button type="button" variant="outline" size="sm" onClick={() => handleDelete(budget)} aria-label={`Excluir orçamento de ${budget.category}`} className="border-[#f0d3cf] px-2 text-[#b84e45] hover:bg-[#fff3f1]">
@@ -421,9 +430,9 @@ function SummaryCard({
 }) {
   return (
     <article className="app-card p-5">
-      <div className={negative ? "flex items-center gap-2 text-[#c65a4d]" : "flex items-center gap-2 text-[#635bff]"}>
+      <div className={negative ? "flex items-center gap-2 text-[#c65a4d]" : "flex items-center gap-2 text-[#3767e8]"}>
         {icon}
-        <p className="text-[10px] font-bold uppercase tracking-wider text-[#858790]">{label}</p>
+        <p className="text-xs font-bold uppercase tracking-wider text-[#65738a]">{label}</p>
       </div>
       <p className={`mt-4 text-2xl font-black tracking-tight ${negative ? "text-[#bb4d43]" : "text-[#292a30]"}`}>
         {value}
@@ -457,13 +466,13 @@ function BudgetCard({
   return (
     <article className="app-card overflow-hidden">
       <div className="flex items-start gap-3 p-5">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#eeebff] text-[#635bff]">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#eef3ff] text-[#3767e8]">
           {budget.scope === "shared" ? <UsersRound size={20} /> : <Gauge size={20} />}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-extrabold">{budget.category}</h2>
-            <span className="rounded-md bg-[#f1efff] px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-[#5d55dd]">
+            <span className="rounded-md bg-[#f1f5ff] px-2 py-1 text-xs font-bold uppercase tracking-wide text-[#3767e8]">
               {budget.scope === "shared"
                 ? "Do casal"
                 : participantName(budget.participantUserId || "")}
@@ -480,7 +489,7 @@ function BudgetCard({
             aria-label={`Editar orçamento de ${budget.category}`}
             title="Editar limite"
             onClick={onEdit}
-            className="rounded-lg p-2 text-[#777a83] transition hover:bg-[#f4f2f5] hover:text-[#5d55dd]"
+            className="rounded-lg p-2 text-[#777a83] transition hover:bg-[#f4f2f5] hover:text-[#3767e8]"
           >
             <Pencil size={15} />
           </button>}
@@ -509,7 +518,7 @@ function BudgetCard({
       <div className="px-5 pb-5">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9698a0]">Utilizado</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#858790]">Utilizado</p>
             <p className="mt-1 text-2xl font-black tracking-tight text-[#292a30]">
               {displayCents(usage.spentCents)}
             </p>
@@ -547,18 +556,18 @@ function BudgetCard({
 
         <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-[#eceaec] bg-[#faf9fb] p-3 text-xs">
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-wider text-[#9698a0]">Pendentes</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#858790]">Pendentes</p>
             <p className="mt-1 font-extrabold text-[#44464d]">{displayCents(usage.pendingCents)}</p>
           </div>
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-wider text-[#9698a0]">Ciclo transcorrido</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#858790]">Ciclo transcorrido</p>
             <p className="mt-1 font-extrabold text-[#44464d]">{Math.round(usage.cycleProgressPercentage)}%</p>
           </div>
         </div>
 
         {budget.scope === "shared" && usage.participantUsage.length > 0 && (
           <div className="mt-4 border-t border-[#efedf0] pt-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9698a0]">Uso por pessoa</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#858790]">Uso por pessoa</p>
             <div className="mt-2 space-y-2">
               {usage.participantUsage.map((participant) => (
                 <div key={participant.userId} className="flex items-center justify-between gap-3 text-xs">
@@ -622,12 +631,13 @@ function EmptyBudgets({
   return (
     <section className="app-card grid min-h-72 place-items-center p-8 text-center">
       <div className="max-w-md">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#eeebff] text-[#635bff]">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#eef3ff] text-[#3767e8]">
           <Gauge size={25} />
         </span>
         <h2 className="mt-4 text-lg font-extrabold">Comecem por uma categoria</h2>
         <p className="mt-2 text-sm leading-6 text-[#858892]">
-          Definam juntos quanto cabe em uma categoria neste ciclo. O acompanhamento usa apenas despesas com divisão válida.
+          Definam quanto pode ser usado em uma categoria neste ciclo. As
+          movimentações são acompanhadas automaticamente, sem alterar o saldo.
         </p>
         {canEdit && (
           <Button onClick={onCreate} className="mt-5">
@@ -635,6 +645,33 @@ function EmptyBudgets({
           </Button>
         )}
       </div>
+    </section>
+  );
+}
+
+function BudgetLoadingSkeleton() {
+  return (
+    <section className="grid gap-4 lg:grid-cols-2" aria-label="Carregando orçamentos">
+      {[0, 1].map((item) => (
+        <article
+          key={item}
+          className="app-card animate-pulse p-5"
+        >
+          <div className="flex items-center gap-3">
+            <span className="h-11 w-11 rounded-xl bg-[#e8edf4]" />
+            <div className="flex-1">
+              <span className="block h-4 w-40 rounded bg-[#e8edf4]" />
+              <span className="mt-2 block h-3 w-28 rounded bg-[#eef1f5]" />
+            </div>
+          </div>
+          <div className="mt-7 flex items-end justify-between">
+            <span className="h-8 w-32 rounded bg-[#e8edf4]" />
+            <span className="h-4 w-20 rounded bg-[#eef1f5]" />
+          </div>
+          <span className="mt-5 block h-2 w-full rounded-full bg-[#e8edf4]" />
+          <span className="mt-5 block h-16 w-full rounded-xl bg-[#f0f3f7]" />
+        </article>
+      ))}
     </section>
   );
 }
