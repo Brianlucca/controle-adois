@@ -25,7 +25,7 @@ export function SummaryCards({ transactions }: SummaryCardsProps) {
           <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Saldo Total
           </CardTitle>
-          <Wallet className="h-5 w-5 text-indigo-300" />
+          <Wallet className="h-5 w-5 text-teal-400" />
         </CardHeader>
         <CardContent>
           <div
@@ -36,7 +36,7 @@ export function SummaryCards({ transactions }: SummaryCardsProps) {
             {formatCurrency(balance)}
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Balanço geral do workspace
+            Balanço geral do nosso espaço
           </p>
         </CardContent>
       </Card>
