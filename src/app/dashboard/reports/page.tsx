@@ -129,7 +129,6 @@ export default function ReportsPage() {
     loading,
     cycleRange,
     cycleStartDay,
-    cycleEndDay,
     resetToFinancialCycle,
     saveFinancialCycle,
   } = useFinance();
@@ -187,7 +186,6 @@ export default function ReportsPage() {
             cycleRange={cycleRange}
             onUseCycle={resetToFinancialCycle}
             cycleStartDay={cycleStartDay}
-            cycleEndDay={cycleEndDay}
             onSaveCycle={saveFinancialCycle}
           />
           <Button

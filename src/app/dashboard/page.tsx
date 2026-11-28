@@ -25,6 +25,7 @@ import { useWorkspace } from "@/contexts/workspace-context";
 import { useFinance } from "@/hooks/use-finance";
 import { useFinancialNotifications } from "@/hooks/use-financial-notifications";
 import { calculateFinancialAssistant } from "@/lib/finance/assistant";
+import { summarizeAccountBalances } from "@/lib/finance/account-balances";
 import { calculateDashboardData } from "@/lib/finance/dashboard";
 import { getLocalDateKey } from "@/lib/finance/date";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -33,18 +34,29 @@ export default function DashboardPage() {
   const {
     transactions,
     snapshotTransactions,
+    accountBalances,
+    accountBalancesLoading,
     loading,
     dateRange,
     setDateRange,
     cycleRange,
     cycleStartDay,
-    cycleEndDay,
+    rangeMode,
     resetToFinancialCycle,
     saveFinancialCycle,
   } = useFinance();
   const { hideValues, toggleHideValues, notifications } = usePreferences();
   const { activeWorkspace } = useWorkspace();
   const todayKey = getLocalDateKey(new Date());
+  const activeAccounts = useMemo(
+    () => accountBalances.filter((account) => !account.archivedAt),
+    [accountBalances],
+  );
+  const currentAccountBalance = useMemo(
+    () => summarizeAccountBalances(activeAccounts).total,
+    [activeAccounts],
+  );
+  const hasAccounts = activeAccounts.length > 0;
   const data = useMemo(
     () =>
       calculateDashboardData(
@@ -53,10 +65,13 @@ export default function DashboardPage() {
         todayKey,
         snapshotTransactions,
         dateRange.to,
+        hasAccounts ? currentAccountBalance : undefined,
       ),
     [
       activeWorkspace?.budgetLimit,
       dateRange.to,
+      currentAccountBalance,
+      hasAccounts,
       snapshotTransactions,
       todayKey,
       transactions,
@@ -77,7 +92,7 @@ export default function DashboardPage() {
     hideValues ? "••••••" : formatCurrency(Number.isNaN(value) ? 0 : value);
   const periodResult = data.income - data.expense;
 
-  if (loading) {
+  if (loading || accountBalancesLoading) {
     return (
       <div className="grid min-h-[55vh] place-items-center">
         <div className="text-center">
@@ -116,7 +131,6 @@ export default function DashboardPage() {
             cycleRange={cycleRange}
             onUseCycle={resetToFinancialCycle}
             cycleStartDay={cycleStartDay}
-            cycleEndDay={cycleEndDay}
             onSaveCycle={saveFinancialCycle}
           />
           <Link
@@ -134,7 +148,7 @@ export default function DashboardPage() {
         <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,.75fr)] lg:items-end">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.14em] text-[#a8bff8]">
-              <Wallet size={16} /> Saldo disponível hoje
+              <Wallet size={16} /> Saldo disponível nas contas
             </div>
             <p
               className={`mt-3 text-[clamp(2.25rem,5vw,3.6rem)] font-black leading-none tracking-[-.055em] ${
@@ -144,7 +158,7 @@ export default function DashboardPage() {
               {displayValue(data.balance)}
             </p>
             <p className="mt-3 max-w-xl text-sm leading-6 text-[#d3ddeb]">
-              Valor realizado até hoje. Movimentações futuras aparecem separadamente na projeção.
+              Soma dos saldos atuais das contas ativas. Entradas e contas futuras aparecem somente na projeção.
             </p>
             <div className="mt-6 max-w-xl">
               <div className="flex items-center justify-between gap-4 text-xs font-semibold text-[#d3ddeb]">
@@ -169,7 +183,11 @@ export default function DashboardPage() {
           <div className="rounded-2xl bg-[#1b3658] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold text-[#d3ddeb]">Saldo projetado</p>
+                <p className="text-xs font-semibold text-[#d3ddeb]">
+                  {rangeMode === "cycle"
+                    ? "Previsão no fim do ciclo"
+                    : "Previsão no fim do período"}
+                </p>
                 <p className={`mt-1.5 text-2xl font-extrabold tracking-tight ${data.projectedBalance < 0 ? "text-[#ffaaa6]" : "text-white"}`}>
                   {displayValue(data.projectedBalance)}
                 </p>
@@ -182,6 +200,9 @@ export default function DashboardPage() {
               <ProjectionValue label="A receber" value={displayValue(data.pendingIncome)} tone="positive" />
               <ProjectionValue label="A pagar" value={displayValue(data.pendingExpense)} tone="negative" />
             </div>
+            <p className="mt-4 text-xs leading-5 text-[#b8c8dc]">
+              Saldo atual + valores a receber − contas a pagar até {formatDate(dateRange.to)}.
+            </p>
           </div>
         </div>
       </section>

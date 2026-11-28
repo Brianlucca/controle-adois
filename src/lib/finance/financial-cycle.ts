@@ -15,16 +15,29 @@ export function inferFinancialCycleStartDay(transactions: Transaction[]) {
   return Number(Object.entries(counts).sort((a, b) => b[1] - a[1] || Number(b[0]) - Number(a[0]))[0][0]);
 }
 
-export function getFinancialCycleRange(reference: Date, startDay: number, endDay = startDay === 1 ? 31 : startDay - 1): DateRange {
-  const safeDay = Math.max(1, Math.min(28, Math.round(startDay || 1)));
-  const safeEndDay = Math.max(1, Math.min(31, Math.round(endDay || 1)));
+export function normalizeFinancialCycleStartDay(startDay: number) {
+  return Math.max(1, Math.min(28, Math.round(Number(startDay) || 1)));
+}
+
+export function getFinancialCycleEndDay(startDay: number) {
+  const safeStartDay = normalizeFinancialCycleStartDay(startDay);
+  return safeStartDay === 1 ? 31 : safeStartDay - 1;
+}
+
+export function getFinancialCycleRange(reference: Date, startDay: number): DateRange {
+  const safeDay = normalizeFinancialCycleStartDay(startDay);
   const year = reference.getFullYear();
   const month = reference.getMonth();
   const startsThisMonth = reference.getDate() >= safeDay;
   const from = new Date(year, startsThisMonth ? month : month - 1, safeDay, 12);
-  const targetEndMonth = startsThisMonth ? month + 1 : month;
-  const lastDay = new Date(year, targetEndMonth + 1, 0).getDate();
-  const to = new Date(year, targetEndMonth, Math.min(safeEndDay, lastDay), 12);
+  const nextCycleStart = new Date(
+    from.getFullYear(),
+    from.getMonth() + 1,
+    safeDay,
+    12,
+  );
+  const to = new Date(nextCycleStart);
+  to.setDate(to.getDate() - 1);
   return { from: getLocalDateKey(from), to: getLocalDateKey(to) };
 }
 

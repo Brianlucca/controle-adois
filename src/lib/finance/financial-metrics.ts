@@ -4,9 +4,10 @@ import { Transaction } from "@/lib/types";
 export function isCurrentCashTransaction(transaction: Transaction, todayKey: string) {
   if (transaction.status !== "paid") return false;
 
-  // A bill paid early reduces cash immediately. Future income remains only in
-  // the projection until its expected date, even if it was marked as received.
-  if (transaction.type === "expense" && transaction.paidAt) return true;
+  // A confirmed movement affects the linked account immediately. Its due date
+  // remains useful for planning, but paidAt prevents it from being projected
+  // a second time as money still receivable or payable.
+  if (transaction.paidAt) return true;
   return isDueUntil(transaction.dueDate, todayKey);
 }
 

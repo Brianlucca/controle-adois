@@ -11,11 +11,10 @@ import { formatCurrency } from "@/lib/utils";
 interface TransactionsSummaryCardsProps {
   income: number;
   expense: number;
+  pendingIncome: number;
   pendingExpense: number;
   projectedBalance: number;
   balance: number;
-  netInvestments: number;
-  totalAssets: number;
   hideValues: boolean;
   onToggleHideValues: () => void;
 }
@@ -23,11 +22,10 @@ interface TransactionsSummaryCardsProps {
 export function TransactionsSummaryCards({
   income,
   expense,
+  pendingIncome,
   pendingExpense,
   projectedBalance,
   balance,
-  netInvestments,
-  totalAssets,
   hideValues,
   onToggleHideValues,
 }: TransactionsSummaryCardsProps) {
@@ -60,13 +58,12 @@ export function TransactionsSummaryCards({
           </button>
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#dfe6f2] pt-4">
-          <SmallValue label="Patrimônio" value={displayValue(totalAssets)} />
-          <SmallValue label="Saldo previsto" value={displayValue(projectedBalance)} />
+          <SmallValue label="A receber" value={displayValue(pendingIncome)} />
+          <SmallValue label="A pagar" value={displayValue(pendingExpense)} />
         </div>
-        <p className="mt-3 text-xs text-[#8490a2]">
-          {netInvestments > 0
-            ? `${displayValue(netInvestments)} em investimentos`
-            : "Saldos das contas do espaço"}
+        <p className="mt-3 text-xs font-semibold text-[#66758c]">
+          Previsão no fim do período:{" "}
+          <strong className="text-[#132743]">{displayValue(projectedBalance)}</strong>
         </p>
       </article>
 

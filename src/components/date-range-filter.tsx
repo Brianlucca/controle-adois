@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Calendar, ChevronDown, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Calendar, ChevronDown, Loader2, Settings2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { getLocalDateKey } from "@/lib/finance/date";
+import { getFinancialCycleRange } from "@/lib/finance/financial-cycle";
 
 interface DateRangeFilterProps {
   from: string;
@@ -13,8 +14,7 @@ interface DateRangeFilterProps {
   cycleRange?: { from: string; to: string };
   onUseCycle?: () => void;
   cycleStartDay?: number;
-  cycleEndDay?: number;
-  onSaveCycle?: (startDay: number, endDay: number) => Promise<unknown>;
+  onSaveCycle?: (startDay: number) => Promise<unknown>;
 }
 
 type FilterMode = "today" | "cycle" | "month" | "year" | "all" | "custom";
@@ -32,17 +32,20 @@ export function DateRangeFilter({
   cycleRange,
   onUseCycle,
   cycleStartDay = 1,
-  cycleEndDay = 31,
   onSaveCycle,
 }: DateRangeFilterProps) {
   const [localFrom, setLocalFrom] = useState(from);
   const [localTo, setLocalTo] = useState(to);
   const [isOpen, setIsOpen] = useState(false);
   const [localCycleStart, setLocalCycleStart] = useState(cycleStartDay);
-  const [localCycleEnd, setLocalCycleEnd] = useState(cycleEndDay);
   const [savingCycle, setSavingCycle] = useState(false);
   const [activeMode, setActiveMode] = useState<FilterMode>("cycle");
+  const [showCycleSettings, setShowCycleSettings] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const cyclePreview = useMemo(
+    () => getFinancialCycleRange(new Date(), localCycleStart),
+    [localCycleStart],
+  );
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -68,6 +71,8 @@ export function DateRangeFilter({
       setLocalTo(cycleRange.to);
       setActiveMode("cycle");
       onUseCycle?.();
+      setShowCycleSettings(false);
+      setIsOpen(false);
       return;
     }
     if (preset === "month") {
@@ -110,11 +115,11 @@ export function DateRangeFilter({
             setLocalFrom(from);
             setLocalTo(to);
             setLocalCycleStart(cycleStartDay);
-            setLocalCycleEnd(cycleEndDay);
+            setShowCycleSettings(false);
           }
           setIsOpen((value) => !value);
         }}
-        className="flex h-10 w-full min-w-[232px] items-center justify-between gap-3 rounded-xl border border-[#d9e0ea] bg-white px-3 text-left text-sm text-[#526176] transition-colors hover:border-[#b8c4d6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3767e8]/20 sm:w-[280px]"
+        className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-[#d9e0ea] bg-white px-3 text-left text-sm text-[#526176] transition-colors hover:border-[#b8c4d6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3767e8]/20 sm:w-[270px]"
       >
         <span className="flex min-w-0 items-center gap-2">
           <Calendar size={17} className="shrink-0 text-[#65738a]" />
@@ -129,8 +134,8 @@ export function DateRangeFilter({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 top-[calc(100%+0.5rem)] z-[120] w-[calc(100vw-2rem)] max-w-[440px] overflow-hidden rounded-2xl border border-[#dfe5ee] bg-white p-3 text-[#102540] shadow-[0_24px_60px_-28px_rgba(15,31,54,.42)] sm:p-4">
-          <div className="grid grid-cols-3 gap-1.5">
+        <div className="absolute right-0 top-[calc(100%+0.5rem)] z-[120] w-[calc(100vw-1.5rem)] max-w-[360px] overflow-hidden rounded-2xl border border-[#dfe5ee] bg-white p-3 text-[#102540] shadow-[0_24px_60px_-28px_rgba(15,31,54,.42)]">
+          <div className="grid grid-cols-3 gap-1">
             {presets.map((preset) => (
               <button
                 key={preset.mode}
@@ -138,11 +143,12 @@ export function DateRangeFilter({
                 onClick={() => {
                   if (preset.mode === "custom") {
                     setActiveMode("custom");
+                    setShowCycleSettings(false);
                     return;
                   }
                   applyPreset(preset.mode);
                 }}
-                className={`h-10 rounded-xl px-2 text-sm font-bold transition ${
+                className={`h-9 rounded-lg px-1.5 text-xs font-bold transition ${
                   activeMode === preset.mode
                     ? "bg-[#eaf0ff] text-[#2456cb]"
                     : "text-[#65738a] hover:bg-[#f4f7fb] hover:text-[#102540]"
@@ -153,35 +159,69 @@ export function DateRangeFilter({
             ))}
           </div>
 
-          {onSaveCycle && activeMode === "cycle" && (
-            <div className="mt-3 rounded-xl border border-[#d7e2ff] bg-[#f5f8ff] p-3">
-              <div className="mb-3">
-                <p className="text-sm font-extrabold text-[#2456cb]">Configurar ciclo financeiro</p>
-                <p className="mt-1 text-sm leading-5 text-[#65738a]">
-                  Defina o primeiro e o último dia usados nos painéis e relatórios.
+          {onSaveCycle && activeMode !== "custom" && !showCycleSettings && (
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#edf0f5] pt-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#748096]">Ciclo atual</p>
+                <p className="truncate text-xs font-bold text-[#102540]">
+                  {formatLabelDate(cycleRange?.from || cyclePreview.from)} →{" "}
+                  {formatLabelDate(cycleRange?.to || cyclePreview.to)}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <FilterField label="Começa no dia">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={28}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveMode("cycle");
+                  setShowCycleSettings(true);
+                }}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-[#2456cb] hover:bg-[#edf3ff]"
+              >
+                <Settings2 size={14} />
+                Configurar
+              </button>
+            </div>
+          )}
+
+          {onSaveCycle && showCycleSettings && (
+            <div className="mt-2 border-t border-[#edf0f5] pt-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-extrabold text-[#102540]">Ciclo financeiro</p>
+                  <p className="text-xs text-[#65738a]">O fim é calculado automaticamente.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCycleSettings(false)}
+                  className="text-xs font-bold text-[#65738a] hover:text-[#102540]"
+                >
+                  Voltar
+                </button>
+              </div>
+              <div className="grid grid-cols-[118px_minmax(0,1fr)] gap-2">
+                <label className="space-y-1.5">
+                  <span className="sr-only">Dia de início</span>
+                  <select
                     value={localCycleStart}
-                    onChange={(event) => setLocalCycleStart(Number(event.target.value))}
-                    className="h-11 bg-white"
-                  />
-                </FilterField>
-                <FilterField label="Termina no dia">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={31}
-                    value={localCycleEnd}
-                    onChange={(event) => setLocalCycleEnd(Number(event.target.value))}
-                    className="h-11 bg-white"
-                  />
-                </FilterField>
+                    onChange={(event) =>
+                      setLocalCycleStart(Number(event.target.value))
+                    }
+                    className="h-10 w-full rounded-xl border border-[#d9e0ea] bg-white px-2.5 text-sm font-bold text-[#102540] outline-none focus:border-[#8eabef] focus:ring-2 focus:ring-[#3767e8]/15"
+                  >
+                    {Array.from({ length: 28 }, (_, index) => index + 1).map(
+                      (day) => (
+                        <option key={day} value={day}>
+                          Dia {day}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                <div className="flex min-w-0 items-center rounded-xl bg-[#f5f7fa] px-3">
+                  <p className="truncate text-xs font-extrabold text-[#102540]">
+                    {formatLabelDate(cyclePreview.from)} →{" "}
+                    {formatLabelDate(cyclePreview.to)}
+                  </p>
+                </div>
               </div>
               <Button
                 type="button"
@@ -189,13 +229,13 @@ export function DateRangeFilter({
                 onClick={async () => {
                   setSavingCycle(true);
                   try {
-                    await onSaveCycle(localCycleStart, localCycleEnd);
+                    await onSaveCycle(localCycleStart);
                     setIsOpen(false);
                   } finally {
                     setSavingCycle(false);
                   }
                 }}
-                className="mt-3 h-10 w-full bg-[#2f66e8] px-5 text-white hover:bg-[#2456cb]"
+                className="mt-2 h-9 w-full bg-[#2f66e8] px-4 text-sm text-white hover:bg-[#2456cb]"
               >
                 {savingCycle && <Loader2 size={16} className="mr-2 animate-spin" />}
                 Salvar ciclo
@@ -204,14 +244,14 @@ export function DateRangeFilter({
           )}
 
           {activeMode === "custom" && (
-            <div className="mt-3 rounded-xl border border-[#e2e7ef] bg-[#f8fafd] p-3">
-              <div className="grid gap-3 sm:grid-cols-2">
+            <div className="mt-2 border-t border-[#edf0f5] pt-3">
+              <div className="grid grid-cols-2 gap-2">
                 <FilterField label="Data inicial">
                   <Input
                     type="date"
                     value={localFrom}
                     onChange={(event) => setLocalFrom(event.target.value)}
-                    className="h-11 bg-white"
+                    className="h-10 bg-white px-2 text-xs"
                   />
                 </FilterField>
                 <FilterField label="Data final">
@@ -219,7 +259,7 @@ export function DateRangeFilter({
                     type="date"
                     value={localTo}
                     onChange={(event) => setLocalTo(event.target.value)}
-                    className="h-11 bg-white"
+                    className="h-10 bg-white px-2 text-xs"
                   />
                 </FilterField>
               </div>

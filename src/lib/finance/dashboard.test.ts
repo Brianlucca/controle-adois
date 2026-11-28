@@ -82,6 +82,28 @@ describe("financial position", () => {
     expect(result.projectedBalance).toBe(650);
   });
 
+  it("projects from the materialized account total instead of a partial history", () => {
+    const snapshot = [
+      transaction("cycle-income", 300, "income", "paid", "2026-08-15"),
+      transaction("receivable", 600, "income", "pending", "2026-08-25"),
+      transaction("payable", 250, "expense", "pending", "2026-08-28"),
+    ];
+
+    const result = calculateDashboardData(
+      snapshot,
+      2_000,
+      "2026-08-20",
+      snapshot,
+      "2026-08-31",
+      1_400,
+    );
+
+    expect(result.balance).toBe(1_400);
+    expect(result.pendingIncome).toBe(600);
+    expect(result.pendingExpense).toBe(250);
+    expect(result.projectedBalance).toBe(1_750);
+  });
+
   it("counts a future bill immediately when it is marked as paid", () => {
     const income = transaction("income", 500, "income", "paid", "2026-08-25", {
       paidAt: "2026-08-20T12:00:00.000Z",
@@ -90,7 +112,7 @@ describe("financial position", () => {
       paidAt: "2026-08-20T12:00:00.000Z",
     });
 
-    expect(isCurrentCashTransaction(income, "2026-08-20")).toBe(false);
+    expect(isCurrentCashTransaction(income, "2026-08-20")).toBe(true);
     expect(isCurrentCashTransaction(expense, "2026-08-20")).toBe(true);
 
     const result = calculateDashboardData(
@@ -135,7 +157,7 @@ describe("financial position", () => {
     expect(overview.totalAssets).toBe(1_000);
   });
 
-  it("keeps future income out of current assets until its expected date", () => {
+  it("moves a future income into current assets when it is received early", () => {
     const snapshot = [
       transaction("cash", 1_200, "income", "paid", "2026-08-01"),
       transaction("future-income", 2_000, "income", "paid", "2026-08-25", {
@@ -144,9 +166,9 @@ describe("financial position", () => {
       transaction("bills", 2_500, "expense", "pending", "2026-08-28"),
     ];
     const result = calculateDashboardData(snapshot, 4_000, "2026-08-20", snapshot, "2026-08-31");
-    expect(result.balance).toBe(1_200);
-    expect(result.pendingIncome).toBe(2_000);
+    expect(result.balance).toBe(3_200);
+    expect(result.pendingIncome).toBe(0);
     expect(result.projectedBalance).toBe(700);
-    expect(calculateFinanceOverview(snapshot, "2026-08-20").totalAssets).toBe(1_200);
+    expect(calculateFinanceOverview(snapshot, "2026-08-20").totalAssets).toBe(3_200);
   });
 });
