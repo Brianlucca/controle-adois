@@ -210,7 +210,6 @@ export function GlobalFinancialAssistant() {
     try {
       const result = await addTransaction({
         ...command,
-        pixCode: "",
         barCode: "",
         observation: "",
         isRecurrent: false,
@@ -304,7 +303,7 @@ export function GlobalFinancialAssistant() {
             ? "Tenho uma opinião sobre suas contas"
             : "Abrir assistente"
         }
-        className={`fixed right-4 z-[90] flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-[#fff] shadow-xl shadow-violet-950/50 transition-transform hover:scale-110 lg:bottom-5 lg:right-6 ${pathname.startsWith("/dashboard/transactions") ? "bottom-20" : "bottom-5"} ${currentOpinion && !loading ? "assistant-nudge" : ""}`}
+        className={`fixed bottom-20 right-4 z-[55] flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4b76ec] to-[#2854cf] text-[#fff] shadow-xl shadow-blue-950/25 transition-transform hover:scale-105 lg:bottom-5 lg:right-6 ${currentOpinion && !loading ? "assistant-nudge" : ""}`}
       >
         <Bot size={22} />
         {currentOpinion && !loading && (
@@ -434,7 +433,7 @@ export function GlobalFinancialAssistant() {
                         </p>
                         <p className="mt-1 text-[11px] leading-5 text-slate-400">
                           Use:{" "}
-                          <span className="text-violet-200">
+                          <span className="text-blue-300">
                             tipo + valor + nome + data + status
                           </span>
                           . Se faltar nome, data ou status, eu pergunto antes de
@@ -487,7 +486,7 @@ export function GlobalFinancialAssistant() {
                                   answerQuestion(item);
                                   setShowHelp(false);
                                 }}
-                                className="rounded-lg border border-[#d9d5de] bg-[#f9f7fb] px-2.5 py-2 text-left text-[11px] text-[#4b4d54] hover:border-[#bdb5f5] hover:bg-[#eeebff] hover:text-[#5148ce] disabled:opacity-40"
+                                className="rounded-lg border border-[#d9d5de] bg-[#f9f7fb] px-2.5 py-2 text-left text-[11px] text-[#4b4d54] hover:border-[#bdb5f5] hover:bg-[#eef3ff] hover:text-[#5148ce] disabled:opacity-40"
                               >
                                 {item}
                               </button>
@@ -512,7 +511,7 @@ export function GlobalFinancialAssistant() {
                                 answerQuestion(item);
                                 setShowHelp(false);
                               }}
-                              className="rounded-lg border border-[#d6d0fa] bg-[#eeebff] px-2.5 py-2 text-left text-[11px] font-medium text-[#5b52db] hover:border-[#bdb5f5] hover:bg-[#e5e1ff]"
+                              className="rounded-lg border border-[#d6d0fa] bg-[#eef3ff] px-2.5 py-2 text-left text-[11px] font-medium text-[#5b52db] hover:border-[#bdb5f5] hover:bg-[#d9ebe6]"
                             >
                               {item}
                             </button>
@@ -546,7 +545,7 @@ export function GlobalFinancialAssistant() {
                         type="button"
                         disabled={answering}
                         onClick={() => answerQuestion(item)}
-                        className="shrink-0 rounded-full border border-[#d6d0fa] bg-[#eeebff] px-3 py-2 text-[11px] font-semibold text-[#5b52db] transition-colors hover:border-[#bdb5f5] hover:bg-[#e5e1ff] disabled:opacity-50"
+                        className="shrink-0 rounded-full border border-[#d6d0fa] bg-[#eef3ff] px-3 py-2 text-[11px] font-semibold text-[#5b52db] transition-colors hover:border-[#bdb5f5] hover:bg-[#d9ebe6] disabled:opacity-50"
                       >
                         {item}
                       </button>
@@ -555,7 +554,7 @@ export function GlobalFinancialAssistant() {
                   {messages.map((message, index) => (
                     <div
                       key={index}
-                      className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${message.role === "user" ? "ml-auto bg-violet-600 text-white" : "border border-white/10 bg-white/[0.05] text-slate-200"}`}
+                      className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${message.role === "user" ? "ml-auto bg-blue-700 text-white" : "border border-white/10 bg-white/[0.05] text-slate-200"}`}
                     >
                       {message.text}
                     </div>
@@ -576,11 +575,11 @@ export function GlobalFinancialAssistant() {
                     value={question}
                     onChange={(event) => setQuestion(event.target.value)}
                     placeholder="Ex.: gastei 20 reais com lanche hoje"
-                    className="h-12 min-w-0 flex-1 rounded-xl border border-[#dedce1] bg-white px-4 text-sm text-[#292a30] outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/10 disabled:opacity-60"
+                    className="h-12 min-w-0 flex-1 rounded-xl border border-[#dedce1] bg-white px-4 text-sm text-[#292a30] outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/10 disabled:opacity-60"
                   />
                   <button
                     disabled={answering || !question.trim()}
-                    className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#635bff] text-[#fff] disabled:bg-[#ded9fa] disabled:text-[#756ce0] disabled:opacity-100"
+                    className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#3767e8] text-[#fff] disabled:bg-[#d7e2ff] disabled:text-[#756ce0] disabled:opacity-100"
                   >
                     {answering ? (
                       <Loader2 className="animate-spin" size={18} />
@@ -594,7 +593,7 @@ export function GlobalFinancialAssistant() {
               <div className="custom-scrollbar flex-1 overflow-y-auto p-4">
                 <button
                   onClick={() => setShowGoalForm((value) => !value)}
-                  className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-500 py-3 text-sm font-bold text-white"
+                  className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white"
                 >
                   <Plus size={17} /> Novo objetivo
                 </button>
@@ -701,7 +700,7 @@ export function GlobalFinancialAssistant() {
                         className="rounded-2xl border border-white/10 bg-white/[0.035] p-4"
                       >
                         <div className="flex items-start gap-3">
-                          <Flag className="mt-0.5 text-violet-300" size={18} />
+                          <Flag className="mt-0.5 text-blue-400" size={18} />
                           <div className="min-w-0 flex-1">
                             <p className="font-bold text-white">{goal.name}</p>
                             <p className="mt-1 text-xs text-slate-400">
@@ -718,7 +717,7 @@ export function GlobalFinancialAssistant() {
                         </div>
                         <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
+                            className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400"
                             style={{ width: `${progress}%` }}
                           />
                         </div>
@@ -742,7 +741,7 @@ export function GlobalFinancialAssistant() {
                             </button>
                           )}
                         </div>
-                        <p className="mt-2 rounded-xl bg-[#eeebff] px-3 py-2 text-[11px] font-semibold text-[#5148ce]">
+                        <p className="mt-2 rounded-xl bg-[#eef3ff] px-3 py-2 text-[11px] font-semibold text-[#5148ce]">
                           {contributionPlan.status === "completed"
                             ? "Objetivo alcançado."
                             : contributionPlan.status === "overdue"
@@ -807,7 +806,7 @@ function HelpSection({
 }) {
   return (
     <div className="rounded-xl border border-white/10 bg-black/15 p-3">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-violet-200">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
         {title}
       </p>
       <p className="mt-1 text-[11px] leading-5 text-slate-400">{text}</p>
