@@ -4,6 +4,7 @@ import {
   Transaction,
   TransactionSortMode,
   TransactionStatusFilter,
+  TransactionTypeFilter,
 } from "@/lib/types";
 import { getDateTime } from "@/lib/finance/date";
 import { calculatePeriodFinancialMetrics, isCurrentCashTransaction } from "@/lib/finance/financial-metrics";
@@ -20,6 +21,7 @@ export interface TransactionFilterState {
   filterTerm: string;
   selectedCategory: string;
   statusFilter: TransactionStatusFilter | string;
+  typeFilter: TransactionTypeFilter;
   dateRange: DateRange;
   sortMode: TransactionSortMode;
   todayKey: string;
@@ -75,6 +77,9 @@ export function filterAndSortTransactions(
       const matchesCategory =
         filters.selectedCategory === "Todas" ||
         transaction.category === filters.selectedCategory;
+      const matchesType =
+        filters.typeFilter === "all" ||
+        transaction.type === filters.typeFilter;
 
       let matchesStatus = true;
       if (filters.statusFilter === "pending") {
@@ -93,7 +98,13 @@ export function filterAndSortTransactions(
         transaction.dueDate >= filters.dateRange.from &&
         transaction.dueDate <= filters.dateRange.to;
 
-      return matchesTerm && matchesCategory && matchesStatus && matchesDate;
+      return (
+        matchesTerm &&
+        matchesCategory &&
+        matchesType &&
+        matchesStatus &&
+        matchesDate
+      );
     })
     .sort((a, b) => {
       const dateA = getDateTime(a.dueDate);

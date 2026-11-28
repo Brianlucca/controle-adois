@@ -29,6 +29,7 @@ function transaction(
 const baseFilters = {
   filterTerm: "",
   selectedCategory: "Todas",
+  typeFilter: "all" as const,
   statusFilter: "all" as const,
   dateRange: { from: "2026-09-01", to: "2026-09-30" },
   sortMode: "priority" as const,
@@ -75,5 +76,21 @@ describe("transaction filters and summary", () => {
     expect(overview.expense).toBe(0);
     expect(overview.pendingIncome).toBe(800);
     expect(overview.pendingExpense).toBe(300);
+  });
+
+  it("combines pending status with the movement type", () => {
+    const pendingExpenses = filterAndSortTransactions(transactions, {
+      ...baseFilters,
+      statusFilter: "pending",
+      typeFilter: "expense",
+    });
+    const pendingIncome = filterAndSortTransactions(transactions, {
+      ...baseFilters,
+      statusFilter: "pending",
+      typeFilter: "income",
+    });
+
+    expect(pendingExpenses.map((item) => item.id)).toEqual(["market"]);
+    expect(pendingIncome.map((item) => item.id)).toEqual(["receivable"]);
   });
 });

@@ -27,9 +27,10 @@ import {
   getFinancialGoals,
   saveFinancialGoal,
 } from "@/actions/goal-actions";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { getLocalDateKey } from "@/lib/finance/date";
 import { calculateGoalContributionPlan } from "@/lib/finance/goals";
+import { summarizeAccountBalances } from "@/lib/finance/account-balances";
 import {
   completeTransactionCommand,
   parseTransactionCommand,
@@ -44,11 +45,10 @@ export function GlobalFinancialAssistant() {
   const {
     transactions,
     snapshotTransactions,
+    accountBalances,
     loading,
     dateRange,
     cycleRange,
-    cycleStartDay,
-    cycleEndDay,
     addTransaction,
     ensureRangeLoaded,
     loadAllTransactions,
@@ -81,6 +81,14 @@ export function GlobalFinancialAssistant() {
     targetDate: "",
   });
   const todayKey = getLocalDateKey(new Date());
+  const activeAccounts = useMemo(
+    () => accountBalances.filter((account) => !account.archivedAt),
+    [accountBalances],
+  );
+  const availableBalance = useMemo(
+    () => summarizeAccountBalances(activeAccounts).total,
+    [activeAccounts],
+  );
 
   async function loadGoals() {
     try {
@@ -198,6 +206,9 @@ export function GlobalFinancialAssistant() {
     window.setTimeout(() => {
       const answer = answerWithoutAI(clean, transactions, goals, {
         allTransactions: snapshotTransactions,
+        availableBalance: activeAccounts.length
+          ? availableBalance
+          : undefined,
         range: assistantRange,
       });
       setMessages((items) => [...items, { role: "assistant", text: answer }]);
@@ -335,7 +346,7 @@ export function GlobalFinancialAssistant() {
                 <div className="min-w-0">
                   <h2 className="font-bold text-white">Assistente Controle</h2>
                   <p className="truncate text-[11px] text-slate-400">
-                    Ciclo {cycleStartDay}–{cycleEndDay} ·{" "}
+                    Ciclo {formatDate(cycleRange.from)}–{formatDate(cycleRange.to)} ·{" "}
                     {dateRange.from.slice(8, 10)}/{dateRange.from.slice(5, 7)}–
                     {dateRange.to.slice(8, 10)}/{dateRange.to.slice(5, 7)}
                   </p>

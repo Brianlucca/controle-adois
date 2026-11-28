@@ -1,6 +1,10 @@
 "use server";
 
 import { db } from "@/lib/firebase-admin"; 
+import {
+  getFinancialCycleEndDay,
+  normalizeFinancialCycleStartDay,
+} from "@/lib/finance/financial-cycle";
 import { getAuthenticatedUser } from "@/lib/server/action-context";
 import { isSameIdentity } from "@/lib/security/authorization";
 
@@ -11,17 +15,18 @@ export async function getFinancialCyclePreferences() {
     const snapshot = await db.collection("users").doc(user.uid).get();
     const cycle = snapshot.data()?.financialCycle;
     if (!cycle) return null;
-    return { startDay: Number(cycle.startDay), endDay: Number(cycle.endDay) };
+    const startDay = normalizeFinancialCycleStartDay(Number(cycle.startDay));
+    return { startDay, endDay: getFinancialCycleEndDay(startDay) };
   } catch {
     return null;
   }
 }
 
-export async function updateFinancialCyclePreferences(startDay: number, endDay: number) {
+export async function updateFinancialCyclePreferences(startDay: number) {
   const user = await getAuthenticatedUser();
   if (!user) return { success: false, error: "Sessão inválida." };
-  const safeStart = Math.max(1, Math.min(28, Math.round(Number(startDay))));
-  const safeEnd = Math.max(1, Math.min(31, Math.round(Number(endDay))));
+  const safeStart = normalizeFinancialCycleStartDay(startDay);
+  const safeEnd = getFinancialCycleEndDay(safeStart);
   await db.collection("users").doc(user.uid).set({
     financialCycle: { startDay: safeStart, endDay: safeEnd, updatedAt: new Date() },
   }, { merge: true });

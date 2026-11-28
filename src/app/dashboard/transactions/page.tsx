@@ -23,6 +23,7 @@ import { getFinancialCategories } from "@/actions/category-actions";
 import { getRecurringTransactions } from "@/actions/finance-actions";
 import { getLocalDateKey } from "@/lib/finance/date";
 import { moneyToCents } from "@/lib/finance/expense-splits";
+import { summarizeAccountBalances } from "@/lib/finance/account-balances";
 import { getRemainingRecurrenceMonths } from "@/lib/finance/transaction-records";
 import type { FinancialAccountOption } from "@/lib/finance/account-types";
 import { parseTransactionsWorkbook } from "@/lib/finance/import-transactions";
@@ -36,6 +37,7 @@ import {
   TransactionFormData,
   TransactionSortMode,
   TransactionStatusFilter,
+  TransactionTypeFilter,
 } from "@/lib/types";
 import {
   INCOME_CATEGORIES,
@@ -57,6 +59,8 @@ export default function TransactionsPage() {
   const {
     transactions,
     snapshotTransactions,
+    accountBalances,
+    accountBalancesLoading,
     loading,
     user,
     addTransaction,
@@ -69,7 +73,6 @@ export default function TransactionsPage() {
     setDateRange,
     cycleRange,
     cycleStartDay,
-    cycleEndDay,
     resetToFinancialCycle,
     saveFinancialCycle,
   } = useFinance();
@@ -114,6 +117,8 @@ export default function TransactionsPage() {
   const [selectedCategory, setSelectedCategory] = useState("Todas");
   const [statusFilter, setStatusFilter] =
     useState<TransactionStatusFilter>("all");
+  const [typeFilter, setTypeFilter] =
+    useState<TransactionTypeFilter>("all");
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [isImporting, setIsImporting] = useState(false);
@@ -150,7 +155,13 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [filterTerm, selectedCategory, statusFilter, uiDateRange]);
+  }, [
+    filterTerm,
+    selectedCategory,
+    statusFilter,
+    typeFilter,
+    uiDateRange,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -607,6 +618,7 @@ export default function TransactionsPage() {
         filterTerm,
         selectedCategory,
         statusFilter,
+        typeFilter,
         dateRange: uiDateRange,
         sortMode,
         todayKey,
@@ -616,6 +628,7 @@ export default function TransactionsPage() {
       filterTerm,
       selectedCategory,
       statusFilter,
+      typeFilter,
       uiDateRange,
       sortMode,
       todayKey,
@@ -629,12 +642,31 @@ export default function TransactionsPage() {
     () => calculateFinanceOverview(snapshotTransactions, todayKey),
     [snapshotTransactions, todayKey],
   );
-  const { income, expense, pendingExpense } = overview;
-  const { netInvestments, totalAssets, investmentOptions } = assetOverview;
+  const { income, expense } = overview;
+  const { investmentOptions, netInvestments } = assetOverview;
+  const activeAccounts = useMemo(
+    () => accountBalances.filter((account) => !account.archivedAt),
+    [accountBalances],
+  );
+  const currentAccountBalance = useMemo(
+    () => summarizeAccountBalances(activeAccounts).total,
+    [activeAccounts],
+  );
   const financialPosition = useMemo(
     () =>
-      calculateFinancialPosition(snapshotTransactions, todayKey, dateRange.to),
-    [snapshotTransactions, todayKey, dateRange.to],
+      calculateFinancialPosition(
+        snapshotTransactions,
+        todayKey,
+        dateRange.to,
+        activeAccounts.length ? currentAccountBalance : undefined,
+      ),
+    [
+      activeAccounts.length,
+      currentAccountBalance,
+      snapshotTransactions,
+      todayKey,
+      dateRange.to,
+    ],
   );
   const selectedInvestment =
     investmentOptions.find((item) => item.id === selectedInvestmentId) ||
@@ -747,18 +779,17 @@ export default function TransactionsPage() {
       <TransactionsSummaryCards
         income={income}
         expense={expense}
-        pendingExpense={pendingExpense}
+        pendingIncome={financialPosition.scheduledIncome}
+        pendingExpense={financialPosition.scheduledExpense}
         projectedBalance={financialPosition.projectedBalance}
         balance={financialPosition.availableBalance}
-        netInvestments={netInvestments}
-        totalAssets={totalAssets}
         hideValues={hideValues}
         onToggleHideValues={toggleHideValues}
       />
 
       <TransactionList
         transactions={paginatedTransactions}
-        loading={loading}
+        loading={loading || accountBalancesLoading}
         totalCount={filteredTransactions.length}
         currentPage={currentPage}
         totalPages={totalPages}
@@ -771,14 +802,15 @@ export default function TransactionsPage() {
             filterTerm={filterTerm}
             selectedCategory={selectedCategory}
             statusFilter={statusFilter}
+            typeFilter={typeFilter}
             dateRange={uiDateRange}
             cycleRange={cycleRange}
             cycleStartDay={cycleStartDay}
-            cycleEndDay={cycleEndDay}
             fileInputRef={fileInputRef}
             onFilterTermChange={setFilterTerm}
             onCategoryChange={setSelectedCategory}
             onStatusFilterChange={setStatusFilter}
+            onTypeFilterChange={setTypeFilter}
             onUseCycle={resetToFinancialCycle}
             onSaveCycle={saveFinancialCycle}
             onDateRangeChange={(range) => {

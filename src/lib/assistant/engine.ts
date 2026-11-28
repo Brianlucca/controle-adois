@@ -4,7 +4,11 @@ import { calculateFinancialPosition } from "@/lib/finance/financial-position";
 import { FINANCIAL_KNOWLEDGE_BASE } from "./knowledge-base";
 import { AssistantMessage, FinancialGoal } from "./types";
 
-export interface AssistantContext { allTransactions?: Transaction[]; range?: { from: string; to: string } }
+export interface AssistantContext {
+  allTransactions?: Transaction[];
+  availableBalance?: number;
+  range?: { from: string; to: string };
+}
 
 export const ASSISTANT_QUICK_QUESTIONS = [
   "Quanto gastei hoje?", "Quanto recebi hoje?", "Onde gastei mais neste ciclo?",
@@ -89,7 +93,12 @@ export function answerWithoutAI(question: string, transactions: Transaction[], g
       : `Você não tem contas pendentes ${period.label.toLowerCase()}.`;
   }
   if (/(vai sobrar|quanto sobra|saldo prev|fim do ciclo|previsao)/.test(text)) {
-    const position = calculateFinancialPosition(all, today, range.to);
+    const position = calculateFinancialPosition(
+      all,
+      today,
+      range.to,
+      context.availableBalance,
+    );
     return `Hoje você tem ${money(position.availableBalance)} disponível. Até ${formatDate(range.to)}, há ${money(position.scheduledIncome)} a receber e ${money(position.scheduledExpense)} a pagar. A previsão do ciclo é ${money(position.projectedBalance)}.`;
   }
   if (/(quanto|total).*(recebi|entrou|entrada|ganhei)|recebi (hoje|ontem)/.test(text)) return `${period.label}, você recebeu ${money(sum(incomes))} em ${incomes.length} entrada(s) confirmada(s).`;
