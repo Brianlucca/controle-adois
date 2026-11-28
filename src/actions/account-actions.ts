@@ -108,10 +108,11 @@ export async function getFinancialAccountOptions(includeArchived = false) {
     return documents
       .map((document) => toAccount(document, context.user.uid))
       .filter((account) => includeArchived || !account.archivedAt)
-      .map(({ id, name, institutionName, ownership, ownerUserId }) => ({
+      .map(({ id, name, institutionName, type, ownership, ownerUserId }) => ({
         id,
         name,
         institutionName,
+        type,
         ownership,
         ownerUserId,
       }))
@@ -398,7 +399,7 @@ export async function deleteFinancialAccount(rawAccountId: unknown) {
   const accountRef = workspaceRef.collection("accounts").doc(id.data);
   try {
     await adminDb.runTransaction(async (transaction) => {
-      const [current, linkedTransactions, sourceTransfers, destinationTransfers] =
+      const [current, linkedTransactions, sourceTransfers, destinationTransfers, linkedPixKeys] =
         await Promise.all([
           transaction.get(accountRef),
           transaction.get(
@@ -419,8 +420,15 @@ export async function deleteFinancialAccount(rawAccountId: unknown) {
               .where("destinationAccountId", "==", id.data)
               .limit(1),
           ),
+          transaction.get(
+            workspaceRef
+              .collection("pixKeys")
+              .where("accountId", "==", id.data)
+              .limit(1),
+          ),
         ]);
       if (!current.exists) throw new Error("account_not_found");
+      if (!linkedPixKeys.empty) throw new Error("account_has_pix_keys");
       if (
         !linkedTransactions.empty ||
         !sourceTransfers.empty ||
@@ -453,6 +461,12 @@ export async function deleteFinancialAccount(rawAccountId: unknown) {
       return {
         success: false,
         error: "Esta conta possui movimentações ou transferências. Arquive-a para preservar o histórico financeiro.",
+      };
+    }
+    if (message === "account_has_pix_keys") {
+      return {
+        success: false,
+        error: "Esta conta possui chaves Pix vinculadas. Exclua as chaves antes de remover a conta.",
       };
     }
     console.error("delete_financial_account_failed", error);

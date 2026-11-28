@@ -105,7 +105,6 @@ function mapImportRow(row: ImportRow): ImportedTransaction | null {
         : "expense",
     status: statusRaw.includes("pend") ? "pending" : "paid",
     dueDate: parseImportDate(readImportValue(row, ["data", "dueDate", "vencimento"], 0)),
-    pixCode: String(readImportValue(row, ["pix", "pixCode"]) || ""),
     barCode: String(
       readImportValue(row, ["boleto", "codigo de barras", "barCode"]) || ""
     ),

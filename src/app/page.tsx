@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowDownRight,
-  ArrowRight,
   ArrowUpRight,
   Bell,
   Briefcase,
@@ -43,22 +42,22 @@ function ProductPreview() {
     <div className="landing-dashboard mx-auto max-w-[1080px] rounded-[30px] border border-[#dfe1e7] bg-[#f5f6f8] p-3 shadow-[0_45px_100px_-32px_rgba(21,26,46,.3)]">
       <div className="overflow-hidden rounded-[22px] border border-[#e4e7ed] bg-[#f7f6f3]">
         <div className="grid min-h-[520px] md:grid-cols-[218px_1fr]">
-          <aside className="hidden border-r border-[#ebe9e8] bg-[#fbfaf7] md:block">
+          <aside className="hidden border-r border-white/5 bg-[#132743] text-white md:block">
             <div className="flex h-16 items-center gap-3 border-b border-[#ebe9e8] px-4">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#635bff]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#3767e8]">
                 <ControleADoisMark className="h-5 w-5" />
               </span>
               <b className="text-sm tracking-tight">Controle A Dois</b>
             </div>
             <div className="m-3 flex items-center gap-2 rounded-xl border border-[#e5e3e4] bg-white p-2">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#f0efff] text-[10px] font-black text-[#635bff]">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#f1f5ff] text-[10px] font-black text-[#3767e8]">
                 WN
               </span>
               <span className="min-w-0">
                 <small className="block text-[7px] font-bold uppercase tracking-wider text-[#9a9ca3]">
-                  Espaço atual
+                  Nosso espaço
                 </small>
-                <b className="block truncate text-[10px]">Workspace Novo</b>
+                <b className="block truncate text-[10px]">Casa da Ana e do Leo</b>
               </span>
             </div>
             <p className="mb-2 mt-5 px-6 text-[7px] font-bold uppercase tracking-[.16em] text-[#aaa9ae]">
@@ -67,7 +66,7 @@ function ProductPreview() {
             {nav.map(([Icon, label], i) => (
               <div
                 key={label}
-                className={`mx-3 mb-1 flex gap-3 rounded-xl px-3 py-2.5 text-[11px] font-semibold ${i === 0 ? "bg-[#eeecff] text-[#5e56dc]" : "text-[#70737b]"}`}
+                className={`mx-3 mb-1 flex gap-3 rounded-xl px-3 py-2.5 text-[11px] font-semibold ${i === 0 ? "bg-[#e5edff] text-[#132743]" : "text-[#b6c8c1]"}`}
               >
                 <Icon size={15} />
                 {label}
@@ -93,7 +92,7 @@ function ProductPreview() {
                     controle@adois.app
                   </small>
                 </span>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#ebe9ff] text-[9px] font-bold text-[#5d55dd] ring-1 ring-[#dad6ff]">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#eef3ff] text-[9px] font-bold text-[#3767e8] ring-1 ring-[#d7e2ff]">
                   CA
                 </span>
               </div>
@@ -101,17 +100,17 @@ function ProductPreview() {
             <div className="p-4 sm:p-6">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-[8px] font-bold uppercase tracking-[.16em] text-[#635bff]">
+                <p className="text-[8px] font-bold uppercase tracking-[.16em] text-[#3767e8]">
                   Visão geral
                 </p>
                 <p className="mt-1 text-lg font-black tracking-[-.04em] sm:text-xl">
                   Olá, vamos organizar o mês?
                 </p>
                 <p className="mt-1 hidden text-[9px] text-[#777a83] sm:block">
-                  O essencial do espaço Workspace Novo.
+                  O essencial do espaço de vocês.
                 </p>
               </div>
-              <button className="flex shrink-0 gap-2 rounded-xl bg-[#635bff] px-3 py-2.5 text-[10px] font-bold text-white">
+              <button className="flex shrink-0 gap-2 rounded-xl bg-[#3767e8] px-3 py-2.5 text-[10px] font-bold text-white">
                 <Plus size={14} />
                 <span className="hidden sm:block">Nova transação</span>
               </button>
@@ -126,7 +125,7 @@ function ProductPreview() {
                   R$ 8.740,50
                 </p>
                 <div className="mt-3 h-1.5 max-w-[270px] overflow-hidden rounded-full bg-[#e8e7ed]">
-                  <div className="h-full w-[42%] rounded-full bg-[#635bff]" />
+                  <div className="h-full w-[42%] rounded-full bg-[#3767e8]" />
                 </div>
                 <p className="mt-1.5 text-[8px] text-[#8b8d95]">
                   42% do limite mensal utilizado
@@ -163,8 +162,8 @@ function ProductPreview() {
                   icon: Sparkles,
                   label: "Média livre por mês",
                   value: "R$ 3.420",
-                  color: "#635bff",
-                  background: "#efedff",
+                  color: "#3767e8",
+                  background: "#eef3ff",
                 },
               ].map(({ icon: Icon, label, value, color, background }) => (
                 <div
@@ -197,7 +196,7 @@ function ProductPreview() {
                       O que aconteceu por último neste espaço.
                     </small>
                   </span>
-                  <span className="text-[8px] font-bold text-[#635bff]">
+                  <span className="text-[8px] font-bold text-[#3767e8]">
                     Ver todas
                   </span>
                 </div>
@@ -263,7 +262,7 @@ const features = [
   [
     Eye,
     "Uma visão. Duas pessoas.",
-    "Receitas, despesas e metas atualizadas no mesmo instante. Cada um sabe onde estão e para onde vão.",
+    "Receitas, despesas e contas organizadas no mesmo espaço. Cada um entende onde estão e para onde vão.",
   ],
   [
     Bell,
@@ -277,8 +276,8 @@ const features = [
   ],
   [
     TrendingUp,
-    "Planos que saem do papel.",
-    "Transformem sonhos em metas claras, acompanhem a evolução e celebrem cada etapa.",
+    "Planos que cabem no mês.",
+    "Transformem planos em orçamento, acompanhem os limites e decidam juntos o que vem primeiro.",
   ],
 ] as const;
 
@@ -304,9 +303,9 @@ export default function LandingPage() {
             </Link>
             <Link
               href="/auth/register"
-              className="flex items-center gap-2 rounded-full bg-[#17181d] px-5 py-2.5 text-sm font-bold text-white"
+              className="flex items-center gap-2 rounded-full bg-[#132743] px-5 py-2.5 text-sm font-bold text-white"
             >
-              Criar conta <ArrowRight size={15} />
+              Criar conta
             </Link>
             <Menu className="md:hidden" />
           </div>
@@ -316,7 +315,7 @@ export default function LandingPage() {
         <section className="relative px-5 pb-24 pt-16 sm:pt-24">
           <div className="hero-orb absolute left-1/2 top-[-280px] h-[780px] w-[950px] -translate-x-1/2" />
           <div className="relative mx-auto max-w-[1000px] text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#dcd8fb] bg-white/70 px-3 py-1.5 text-[11px] font-bold text-[#554bd3]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#d7e2ff] bg-white/70 px-3 py-1.5 text-[11px] font-bold text-[#3767e8]">
               <Sparkles size={13} /> Feito para a vida financeira a dois
             </div>
             <h1 className="mt-7 text-[3.25rem] font-black leading-[.93] tracking-[-.065em] sm:text-[5rem] lg:text-[6.3rem]">
@@ -332,10 +331,9 @@ export default function LandingPage() {
             <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
               <Link
                 href="/auth/register"
-                className="rounded-full bg-[#635bff] px-7 py-4 text-sm font-extrabold text-white"
+                className="rounded-full bg-[#3767e8] px-7 py-4 text-sm font-extrabold text-white"
               >
-                Criar nosso espaço{" "}
-                <ArrowRight className="ml-2 inline" size={17} />
+                Criar nosso espaço
               </Link>
               <a
                 href="#produto"
@@ -358,7 +356,7 @@ export default function LandingPage() {
             {[
               ["1 lugar", "para tudo do casal"],
               ["100%", "visível para os dois"],
-              ["24/7", "controle em tempo real"],
+              ["Ciclo a ciclo", "orçamento acompanhado"],
               ["0 estresse", "com a planilha"],
             ].map(([a, b]) => (
               <div key={a}>
@@ -399,7 +397,7 @@ export default function LandingPage() {
         </section>
         <section
           id="como-funciona"
-          className="bg-[#17181d] px-5 py-24 text-white sm:py-32"
+          className="bg-[#132743] px-5 py-24 text-white sm:py-32"
         >
           <div className="mx-auto grid max-w-[1180px] gap-14 lg:grid-cols-2">
             <div>
@@ -420,7 +418,7 @@ export default function LandingPage() {
               ].map(([Icon, a], i) => (
                 <div className="step-row" key={a as string}>
                   <span>0{i + 1}</span>
-                  <Icon className="text-[#aaa5ff]" size={20} />
+                  <Icon className="text-[#8ed3c7]" size={20} />
                   <b>{a as string}</b>
                 </div>
               ))}
@@ -429,10 +427,10 @@ export default function LandingPage() {
         </section>
         <section id="seguranca" className="px-5 py-24 sm:py-32">
           <div className="mx-auto grid max-w-[1180px] gap-14 lg:grid-cols-2 lg:items-center">
-            <div className="rounded-[32px] bg-[#ebe9ff] p-8">
+            <div className="rounded-[32px] bg-[#eef3ff] p-8">
               <div className="rounded-[24px] bg-white p-7 shadow-xl">
                 <ShieldCheck
-                  className="rounded-2xl bg-[#635bff] p-3 text-white"
+                  className="rounded-2xl bg-[#3767e8] p-3 text-white"
                   size={50}
                 />
                 <h3 className="mt-6 text-2xl font-black">
@@ -447,7 +445,7 @@ export default function LandingPage() {
                     key={a as string}
                     className="mt-3 flex gap-3 rounded-xl bg-[#f7f7f9] px-4 py-3 text-sm font-semibold"
                   >
-                    <Icon size={17} className="text-[#635bff]" />
+                    <Icon size={17} className="text-[#3767e8]" />
                     {a as string}
                   </div>
                 ))}
@@ -476,9 +474,9 @@ export default function LandingPage() {
             </p>
             <Link
               href="/auth/register"
-              className="mt-9 inline-flex gap-2 rounded-full bg-white px-7 py-4 text-sm font-extrabold text-[#191a20]"
+              className="mt-9 inline-flex gap-2 rounded-full bg-white px-7 py-4 text-sm font-extrabold text-[#132743]"
             >
-              Começar agora <ArrowRight size={17} />
+              Começar agora
             </Link>
           </div>
         </section>

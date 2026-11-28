@@ -4,6 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { adminDb } from "@/lib/firebase-admin";
 import { getAuthenticatedUser } from "@/lib/server/action-context";
+import { buildEntityAuditRecord } from "@/lib/finance/audit-log";
 import { isSameIdentity } from "@/lib/security/authorization";
 import {
   clearPersistedActiveWorkspace,
@@ -326,28 +327,75 @@ export async function updateWorkspaceSettings(
   userId: string,
   settings: { budgetLimit: number }
 ) {
-  if (!(await authenticatedUid(userId))) return { success: false, error: "Sessão inválida." };
-  const workspaceId = await getActiveWorkspaceId(userId);
+  const user = await getAuthenticatedUser();
+  if (!user || !isSameIdentity(user.uid, userId)) {
+    return { success: false, error: "Sessão inválida." };
+  }
+  const budgetLimit = Number(settings?.budgetLimit);
+  if (!Number.isFinite(budgetLimit) || budgetLimit < 100 || budgetLimit > 1_000_000_000) {
+    return { success: false, error: "Informe uma meta entre R$ 100 e R$ 1 bilhão." };
+  }
+  const workspaceId = await resolveActiveWorkspaceId(user.uid);
   if (!workspaceId) {
     return { success: false, error: "Nenhum workspace ativo" };
   }
 
-  await adminDb
-    .collection("workspaces")
-    .doc(workspaceId)
-    .update({ budgetLimit: settings.budgetLimit });
+  const workspaceRef = adminDb.collection("workspaces").doc(workspaceId);
+  const snapshot = await workspaceRef.get();
+  if (!snapshot.exists || snapshot.data()?.ownerId !== user.uid) {
+    return { success: false, error: "Somente o responsável pode alterar a meta." };
+  }
+  const batch = adminDb.batch();
+  batch.update(workspaceRef, { budgetLimit });
+  batch.set(
+    workspaceRef.collection("auditLogs").doc(),
+    buildEntityAuditRecord({
+      action: "updated",
+      entityType: "workspace",
+      entityId: workspaceId,
+      user,
+      before: { budgetLimit: Number(snapshot.data()?.budgetLimit) || 0 },
+      after: { budgetLimit },
+    }),
+  );
+  await batch.commit();
 
   return { success: true };
 }
 
 export async function updateWorkspaceName(userId: string, newName: string) {
-  if (!(await authenticatedUid(userId))) return { success: false, error: "Sessão inválida." };
-  const workspaceId = await getActiveWorkspaceId(userId);
+  const user = await getAuthenticatedUser();
+  if (!user || !isSameIdentity(user.uid, userId)) {
+    return { success: false, error: "Sessão inválida." };
+  }
+  const name = typeof newName === "string" ? newName.trim() : "";
+  if (name.length < 2 || name.length > 60) {
+    return { success: false, error: "Informe um nome entre 2 e 60 caracteres." };
+  }
+  const workspaceId = await resolveActiveWorkspaceId(user.uid);
   if (!workspaceId) {
     return { success: false, error: "Nenhum workspace ativo" };
   }
 
-  await adminDb.collection("workspaces").doc(workspaceId).update({ name: newName });
+  const workspaceRef = adminDb.collection("workspaces").doc(workspaceId);
+  const snapshot = await workspaceRef.get();
+  if (!snapshot.exists || snapshot.data()?.ownerId !== user.uid) {
+    return { success: false, error: "Somente o responsável pode alterar o nome." };
+  }
+  const batch = adminDb.batch();
+  batch.update(workspaceRef, { name });
+  batch.set(
+    workspaceRef.collection("auditLogs").doc(),
+    buildEntityAuditRecord({
+      action: "updated",
+      entityType: "workspace",
+      entityId: workspaceId,
+      user,
+      before: { name: snapshot.data()?.name || "" },
+      after: { name },
+    }),
+  );
+  await batch.commit();
   return { success: true };
 }
 

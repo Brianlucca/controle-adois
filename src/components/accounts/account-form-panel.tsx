@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { Landmark, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BankBrandIcon } from "@/components/accounts/bank-brand-icon";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import {
@@ -86,7 +87,7 @@ export function AccountFormPanel({
       <div className="app-card-header">
         <div>
           <h2 className="flex items-center gap-2">
-            <Landmark size={17} className="text-[#635bff]" />{" "}
+            <Landmark size={17} className="text-[#3767e8]" />{" "}
             {initialValues ? "Editar conta" : "Nova conta"}
           </h2>
           <p>
@@ -107,18 +108,27 @@ export function AccountFormPanel({
           />
         </Field>
         <Field label="Banco ou instituição">
-          <Input
-            maxLength={80}
-            placeholder="Ex.: Nubank"
-            value={institutionName}
-            onChange={(event) => setInstitutionName(event.target.value)}
-          />
+          <div className="flex items-center gap-2">
+            <BankBrandIcon institutionName={institutionName} type={type} />
+            <Input
+              list="financial-institutions"
+              maxLength={80}
+              placeholder="Ex.: Nubank"
+              value={institutionName}
+              onChange={(event) => setInstitutionName(event.target.value)}
+            />
+            <datalist id="financial-institutions">
+              {["Nubank", "Itaú", "Banco Inter", "Bradesco", "Santander", "Caixa", "Banco do Brasil", "C6 Bank", "Mercado Pago", "PicPay"].map((institution) => (
+                <option key={institution} value={institution} />
+              ))}
+            </datalist>
+          </div>
         </Field>
         <Field label="Tipo">
           <select
             value={type}
             onChange={(event) => setType(event.target.value as FinancialAccountType)}
-            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/15"
+            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/15"
           >
             {Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
@@ -134,7 +144,7 @@ export function AccountFormPanel({
               const value = event.target.value;
               setOwnerUserId(value === "joint" ? null : value);
             }}
-            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/15"
+            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/15"
           >
             <option value="joint">{ACCOUNT_OWNERSHIP_LABELS.joint}</option>
             {ownershipOptions.map((option) => (
@@ -154,7 +164,7 @@ export function AccountFormPanel({
                   event.target.value as "positive" | "negative",
                 )
               }
-              className="h-11 rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#8c86ec] focus:ring-2 focus:ring-[#635bff]/15"
+              className="h-11 rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/15"
             >
               <option value="positive">Positivo</option>
               <option value="negative">Negativo</option>
@@ -198,7 +208,7 @@ export function AccountFormPanel({
         <Button
           type="submit"
           disabled={saving}
-          className="bg-[#635bff] text-white hover:bg-[#544ce0]"
+          className="bg-[#3767e8] text-white hover:bg-[#2854cf]"
         >
           {saving && <Loader2 size={16} className="mr-2 animate-spin" />}
           {initialValues ? "Salvar alterações" : "Salvar conta"}
@@ -233,7 +243,7 @@ function Field({
 }) {
   return (
     <label className="space-y-1.5">
-      <span className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#858790]">
+      <span className="block text-xs font-bold uppercase tracking-[.1em] text-[#65738a]">
         {label}
       </span>
       {children}

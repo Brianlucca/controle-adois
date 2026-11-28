@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Landmark, Loader2 } from "lucide-react";
+import { Landmark, Loader2 } from "lucide-react";
 import { getAccountBalanceOverview } from "@/actions/account-actions";
+import { BankBrandIcon } from "@/components/accounts/bank-brand-icon";
 import { usePreferences } from "@/contexts/preferences-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { FinancialAccount } from "@/lib/finance/account-types";
@@ -53,25 +54,25 @@ export function AccountBalanceOverview() {
       <div className="app-card-header">
         <div>
           <h2 className="flex items-center gap-2">
-            <Landmark size={16} className="text-[#635bff]" /> Saldo por conta
+            <Landmark size={17} className="text-[#2f66e8]" /> Saldos por conta
           </h2>
-          <p>Onde o dinheiro está neste momento.</p>
+          <p>Distribuição do saldo disponível entre as contas ativas.</p>
         </div>
         <Link href="/dashboard/accounts" className="app-link">
-          Ver contas <ArrowRight size={14} />
+          Gerenciar contas
         </Link>
       </div>
       {loading || loadedWorkspaceId !== activeWorkspace?.id ? (
         <div className="grid min-h-28 place-items-center">
-          <Loader2 size={19} className="animate-spin text-[#635bff]" />
+          <Loader2 size={19} className="animate-spin text-[#3767e8]" />
         </div>
       ) : accounts.length ? (
-        <div className="grid gap-4 p-5 lg:grid-cols-[.7fr_1.3fr] lg:items-center">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#858790]">
+        <div className="grid gap-5 p-5 lg:grid-cols-[.65fr_1.35fr] lg:items-center sm:p-6">
+          <div className="rounded-2xl bg-[#f4f7fb] p-4">
+            <p className="text-[11px] font-bold uppercase tracking-[.12em] text-[#748096]">
               Total nas contas
             </p>
-            <p className="mt-2 text-2xl font-black tracking-tight">
+            <p className="mt-2 text-2xl font-black tracking-tight text-[#102540]">
               {displayValue(total)}
             </p>
           </div>
@@ -79,14 +80,17 @@ export function AccountBalanceOverview() {
             {sortedAccounts.slice(0, 3).map((account) => (
               <div
                 key={account.id}
-                className="rounded-xl border border-[#ebe9ed] bg-[#faf9fb] px-3 py-3"
+                className="flex items-center gap-3 rounded-2xl border border-[#e2e7ef] bg-white px-3 py-3 shadow-[0_12px_30px_-28px_rgba(15,31,54,.5)]"
               >
-                <p className="truncate text-[11px] font-semibold text-[#777a83]">
-                  {account.institutionName || account.name}
-                </p>
-                <p className="mt-1 truncate text-sm font-extrabold">
-                  {displayValue(account.currentBalance)}
-                </p>
+                <BankBrandIcon institutionName={account.institutionName} type={account.type} />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#748096]">
+                    {account.institutionName || account.name}
+                  </p>
+                  <p className="mt-1 truncate text-sm font-extrabold text-[#102540]">
+                    {displayValue(account.currentBalance)}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
@@ -98,7 +102,7 @@ export function AccountBalanceOverview() {
           </p>
           <Link
             href="/dashboard/accounts"
-            className="text-sm font-bold text-[#5d55dd] hover:text-[#4840c5]"
+            className="text-sm font-bold text-[#3767e8] hover:text-[#2854cf]"
           >
             Cadastrar primeira conta
           </Link>

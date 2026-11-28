@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Manrope } from "next/font/google";
 import "./globals.css";
 import "./landing.css";
 import "./app-theme.css";
@@ -8,10 +8,18 @@ import { WorkspaceProvider } from "@/contexts/workspace-context";
 import { PreferencesProvider } from "@/contexts/preferences-context";
 import { PwaRegister } from "@/components/pwa-register";
 
-const inter = Inter({ subsets: ["latin"] });
+const manrope = Manrope({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-manrope",
+});
 
 export const metadata: Metadata = {
   title: "Controle A Dois",
+  icons: {
+    icon: "/app-icon.svg",
+    apple: "/app-icon.svg",
+  },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -22,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B0E14",
+  themeColor: "#132743",
 };
 
 export default function RootLayout({
@@ -32,9 +40,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR">
-      <body
-        className={`${inter.className} bg-slate-950 text-slate-50 antialiased`}
-      >
+      <body className={`${manrope.className} ${manrope.variable} bg-[#f7f9fc] text-[#132743] antialiased`}>
         <AuthProvider>
           <WorkspaceProvider>
             <PreferencesProvider>

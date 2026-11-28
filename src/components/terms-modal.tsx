@@ -80,7 +80,7 @@ export function TermsModal({ isOpen, onAccept, onDecline }: TermsModalProps) {
                   href="https://brianlucca.vercel.app/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-indigo-600 hover:text-indigo-800 hover:underline"
+                  className="font-semibold text-teal-700 hover:text-teal-800 hover:underline"
                 >
                   Brian Lucca
                 </a>

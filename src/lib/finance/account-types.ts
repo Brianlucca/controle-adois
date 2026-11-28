@@ -31,7 +31,7 @@ export interface FinancialAccount {
 
 export type FinancialAccountOption = Pick<
   FinancialAccount,
-  "id" | "name" | "institutionName" | "ownership" | "ownerUserId"
+  "id" | "name" | "institutionName" | "type" | "ownership" | "ownerUserId"
 >;
 
 export interface AccountTransfer {

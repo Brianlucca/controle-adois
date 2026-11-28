@@ -8,7 +8,6 @@ import {
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
 import { auth } from "@/lib/firebase-client";
-import { useRouter } from "next/navigation";
 import { createClientSession } from "@/lib/auth/client-session";
 import { ensurePersonalWorkspace } from "@/actions/workspace-actions";
 import { Button } from "@/components/ui/button";
@@ -28,7 +27,6 @@ import { ControleADoisMark } from "@/components/controle-adois-logo";
 import Link from "next/link";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -73,13 +71,15 @@ export default function LoginPage() {
       );
       if (workspace.error) {
         await signOut(auth);
-        setError("Não foi possível carregar seu workspace. Tente novamente.");
+        setError("Não foi possível carregar seu espaço. Tente novamente.");
         setLoading(false);
         return;
       }
 
-      router.push("/dashboard");
-      router.refresh();
+      // A full document navigation remounts the authentication, workspace and
+      // finance providers only after the session cookie has been committed.
+      // Client-side navigation can race those providers against session setup.
+      window.location.replace("/dashboard");
     } catch (error) {
       const errorCode = error instanceof FirebaseError ? error.code : "";
       if (
@@ -145,7 +145,7 @@ export default function LoginPage() {
         <div className="w-full max-w-[400px] mx-auto space-y-8">
           <div className="space-y-2 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 text-slate-900 mb-2 justify-center lg:justify-start">
-              <div className="rounded-xl bg-[#635bff] p-2 text-white">
+              <div className="rounded-xl border border-[#dce4f0] bg-white p-2 shadow-sm">
                 <ControleADoisMark className="h-6 w-6" />
               </div>
               <span className="font-bold text-xl tracking-tight">
@@ -202,7 +202,7 @@ export default function LoginPage() {
                     setForgotMessage(null);
                     setForgotEmail("");
                   }}
-                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline"
+                  className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline"
                 >
                   Esqueceu a senha?
                 </button>
@@ -243,7 +243,7 @@ export default function LoginPage() {
             <Button
               type="submit"
               disabled={loading}
-              className="mt-2 h-12 w-full rounded-xl bg-[#635bff] text-base font-bold text-white hover:bg-[#544ce0]"
+              className="mt-2 h-12 w-full rounded-xl bg-[#3767e8] text-base font-bold text-white hover:bg-[#2854cf]"
             >
               {loading ? (
                 <Loader2 className="animate-spin" />
@@ -276,7 +276,7 @@ export default function LoginPage() {
           <div className="mb-8">
             <h2 className="text-5xl font-bold leading-tight mb-6">
               Assuma o controle <br />
-              <span className="text-indigo-400">do seu futuro.</span>
+              <span className="text-teal-500">do seu futuro.</span>
             </h2>
             <p className="text-lg text-slate-300 leading-relaxed font-light">
               Visualize seus gastos, planeje investimentos e alcance a liberdade
@@ -285,7 +285,7 @@ export default function LoginPage() {
           </div>
 
           <div className="flex items-center gap-4 text-sm text-slate-400 font-medium tracking-wider uppercase">
-            <div className="h-px w-12 bg-indigo-500"></div>
+            <div className="h-px w-12 bg-teal-600"></div>
             Plataforma Segura
           </div>
         </div>
@@ -302,7 +302,7 @@ export default function LoginPage() {
             </button>
 
             <div className="mb-6">
-              <div className="h-12 w-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center mb-4">
+              <div className="h-12 w-12 bg-teal-100 text-teal-700 rounded-xl flex items-center justify-center mb-4">
                 <Lock size={24} />
               </div>
               <h3 className="text-xl font-bold text-slate-900">
@@ -336,7 +336,7 @@ export default function LoginPage() {
                     onChange={(e) => setForgotEmail(e.target.value)}
                     required
                     placeholder="exemplo@email.com"
-                    className="pl-10 h-12 bg-slate-50 text-slate-900 border-slate-200 focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition-all rounded-lg"
+                    className="pl-10 h-12 bg-slate-50 text-slate-900 border-slate-200 focus:bg-white focus:ring-2 focus:ring-teal-700 focus:border-transparent transition-all rounded-lg"
                   />
                 </div>
               </div>
@@ -370,7 +370,7 @@ export default function LoginPage() {
                 <Button
                   type="submit"
                   disabled={forgotLoading || forgotMessage?.type === "success"}
-                  className="flex-1 h-11 bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                  className="flex-1 h-11 bg-teal-700 hover:bg-teal-700 text-white font-bold"
                 >
                   {forgotLoading ? (
                     <Loader2 className="animate-spin" />

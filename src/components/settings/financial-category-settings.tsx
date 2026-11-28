@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWorkspace } from "@/contexts/workspace-context";
 import type { FinancialCategory } from "@/lib/finance/category-types";
+import { FINANCIAL_CATEGORIES_CHANGED_EVENT } from "@/lib/finance/events";
 
 export function FinancialCategorySettings() {
   const { activeWorkspace } = useWorkspace();
@@ -128,6 +129,7 @@ export function FinancialCategorySettings() {
       }
       resetForm();
       await loadCategories();
+      window.dispatchEvent(new Event(FINANCIAL_CATEGORIES_CHANGED_EVENT));
     } catch {
       setError("Não foi possível salvar a categoria. Tente novamente.");
     } finally {
@@ -139,7 +141,7 @@ export function FinancialCategorySettings() {
     <section className="app-card overflow-hidden" aria-labelledby="financial-categories-title">
       <div className="app-card-header">
         <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f0efff] text-[#635bff]">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f1f5ff] text-[#3767e8]">
             <Tags size={19} />
           </span>
           <div>
@@ -214,12 +216,12 @@ export function FinancialCategorySettings() {
                 key={category.id}
                 className="flex min-w-0 items-center gap-3 rounded-xl border border-[#e7e4e8] bg-white p-3"
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f0efff] text-xs font-black text-[#635bff]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#f1f5ff] text-xs font-black text-[#3767e8]">
                   {category.name.slice(0, 2).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-[#35363c]">{category.name}</p>
-                  <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wide text-[#999aa1]">
+                  <p className="mt-0.5 truncate text-xs font-semibold uppercase tracking-wide text-[#858790]">
                     {category.isBuiltIn ? "Pronta" : "Personalizada"}
                     {category.defaultName && category.defaultName !== category.name
                       ? ` · antes: ${category.defaultName}`
@@ -232,7 +234,7 @@ export function FinancialCategorySettings() {
                     aria-label={`Editar categoria ${category.name}`}
                     title="Editar nome"
                     onClick={() => startEdit(category)}
-                    className="rounded-lg p-2 text-[#858790] transition hover:bg-[#f3f1f5] hover:text-[#5d55dd]"
+                    className="rounded-lg p-2 text-[#858790] transition hover:bg-[#f3f1f5] hover:text-[#3767e8]"
                   >
                     <Pencil size={14} />
                   </button>

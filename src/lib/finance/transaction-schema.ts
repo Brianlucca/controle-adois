@@ -18,7 +18,6 @@ export const TransactionSchema = z.object({
   type: z.enum(["income", "expense"]),
   status: z.enum(["paid", "pending"]),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data invalida (Use YYYY-MM-DD)"),
-  pixCode: z.string().optional().nullable(),
   barCode: z.string().optional().nullable(),
   observation: z.string().optional().nullable(),
   accountId: z

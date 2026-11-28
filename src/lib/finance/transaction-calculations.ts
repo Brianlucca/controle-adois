@@ -39,14 +39,14 @@ export function getTransactionRowStateClass(
   todayKey: string
 ) {
   if (transaction.status !== "pending") {
-    return "hover:bg-[#faf9fb]";
+    return "hover:bg-[#f7faf8]";
   }
 
   if (isOverduePendingExpense(transaction, todayKey)) {
-    return "border-l-4 border-[#ef7b71] bg-[#fff8f7] hover:bg-[#fff2f0]";
+    return "border-l-4 border-[#d96b61] bg-[#fff9f7] hover:bg-[#fff2ef]";
   }
 
-  return "border-l-2 border-[#e4ba60] bg-[#fffcf5] hover:bg-[#fff8e8]";
+  return "border-l-2 border-[#d6a441] bg-[#fffcf4] hover:bg-[#fff8e6]";
 }
 
 export function isOverduePendingExpense(
