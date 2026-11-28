@@ -1,5 +1,6 @@
 "use client";
 
+import { Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { WorkspaceMember } from "@/components/workspace/types";
 
@@ -7,24 +8,16 @@ type WorkspaceMembersCardProps = {
   currentUserId?: string;
   isOwner: boolean;
   members: WorkspaceMember[];
-  onTogglePermission: (
-    memberUid: string,
-    field: string,
-    currentValue: boolean
-  ) => void;
+  onTogglePermission: (memberUid: string, field: string, currentValue: boolean) => void;
 };
 
-export function WorkspaceMembersCard({
-  currentUserId,
-  isOwner,
-  members,
-  onTogglePermission,
-}: WorkspaceMembersCardProps) {
+export function WorkspaceMembersCard({ currentUserId, isOwner, members, onTogglePermission }: WorkspaceMembersCardProps) {
   return (
-    <Card className="border-white/5 bg-[#1A1D24] md:col-span-2">
-      <CardHeader>
-        <CardTitle className="text-sm font-bold uppercase tracking-widest text-slate-400">
-          Membros ({members.length})
+    <Card className="border-[#dfe5ee] bg-white shadow-[0_10px_26px_rgba(16,37,64,0.035)] md:col-span-2">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-[0.12em] text-[#65738a]">
+          <Users size={17} className="text-[#2f66e8]" />
+          Participantes ({members.length})
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -38,41 +31,39 @@ export function WorkspaceMembersCard({
           return (
             <div
               key={memberId || index}
-              className="flex flex-col gap-3 rounded-lg border border-white/10 bg-white/5 p-3 transition-colors hover:bg-white/10 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-xl border border-[#e1e7f0] bg-[#f7f9fc] p-4 transition-colors hover:border-[#ccd7e6] sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="flex items-center gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-slate-700 to-slate-800 text-sm font-bold text-white">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#d8e1ed] bg-white text-sm font-black text-[#102540] shadow-sm">
                   {(email || "?")[0].toUpperCase()}
                 </div>
-                <div>
-                  <p className="text-sm font-bold text-white">{memberName}</p>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-[#102540]">{memberName}</p>
+                  {email && <p className="mt-0.5 truncate text-xs text-[#748096]">{email}</p>}
                   <span
-                    className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      role === "owner"
-                        ? "bg-indigo-500/10 text-indigo-300"
-                        : "bg-white/10 text-slate-400"
+                    className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${
+                      role === "owner" ? "bg-[#e7f7f2] text-[#0b8d70]" : "bg-[#e9eef8] text-[#596980]"
                     }`}
                   >
-                    {role === "owner" ? "Dono" : "Membro"}
+                    {role === "owner" ? "Responsável" : "Participante"}
                   </span>
                 </div>
               </div>
 
               {isOwner && memberId !== currentUserId ? (
                 <button
-                  onClick={() =>
-                    onTogglePermission(memberId, "canEdit", canEdit)
-                  }
-                  className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all ${
+                  type="button"
+                  onClick={() => onTogglePermission(memberId, "canEdit", canEdit)}
+                  className={`min-h-9 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
                     canEdit
-                      ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
-                      : "border-white/10 bg-white/5 text-slate-400 hover:bg-white/10"
+                      ? "border-[#b8e5d9] bg-[#e7f7f2] text-[#0b8d70] hover:bg-[#d8f1ea]"
+                      : "border-[#d8e0eb] bg-white text-[#65738a] hover:bg-[#edf3ff]"
                   }`}
                 >
-                  {canEdit ? "Pode editar" : "Apenas ver"}
+                  {canEdit ? "Pode editar" : "Somente leitura"}
                 </button>
               ) : (
-                <span className="px-3 text-xs font-medium text-slate-500">
+                <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#65738a]">
                   {canEdit ? "Editor" : "Visualizador"}
                 </span>
               )}
