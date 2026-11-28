@@ -107,7 +107,7 @@ export function BudgetFormPanel({
 
       <div className="grid gap-5 p-5 lg:grid-cols-[1fr_1fr_1fr]">
         <fieldset disabled={editing} className="space-y-2 disabled:opacity-70">
-          <legend className="text-[10px] font-bold uppercase tracking-wider text-[#858790]">
+          <legend className="text-xs font-bold uppercase tracking-wider text-[#65738a]">
             Para quem é o limite?
           </legend>
           <div className="grid grid-cols-2 gap-2">
@@ -128,14 +128,14 @@ export function BudgetFormPanel({
         </fieldset>
 
         <label className="space-y-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#858790]">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#65738a]">
             Categoria
           </span>
           <select
             disabled={editing}
             value={categoryId}
             onChange={(event) => setCategoryId(event.target.value)}
-            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm font-semibold outline-none transition focus:border-[#8c85ff] focus:ring-2 focus:ring-[#635bff]/10 disabled:bg-[#f5f4f6]"
+            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm font-semibold outline-none transition focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/10 disabled:bg-[#f5f4f6]"
           >
             {categories.map((option) => (
               <option key={option.id} value={option.id}>
@@ -146,7 +146,7 @@ export function BudgetFormPanel({
         </label>
 
         <label className="space-y-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#858790]">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#65738a]">
             Limite por ciclo
           </span>
           <CurrencyInput
@@ -161,14 +161,14 @@ export function BudgetFormPanel({
 
         {scope === "individual" && (
           <label className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#858790]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#65738a]">
               Limite de quem?
             </span>
             <select
               disabled={editing}
               value={participantUserId}
               onChange={(event) => setParticipantUserId(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm font-semibold outline-none transition focus:border-[#8c85ff] focus:ring-2 focus:ring-[#635bff]/10 disabled:bg-[#f5f4f6]"
+              className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm font-semibold outline-none transition focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/10 disabled:bg-[#f5f4f6]"
             >
               {participants.map((participant) => (
                 <option key={participant.userId} value={participant.userId}>
@@ -180,13 +180,13 @@ export function BudgetFormPanel({
         )}
 
         <label className="space-y-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#858790]">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#65738a]">
             Quem acompanha?
           </span>
           <select
             value={responsibleUserId}
             onChange={(event) => setResponsibleUserId(event.target.value)}
-            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm font-semibold outline-none transition focus:border-[#8c85ff] focus:ring-2 focus:ring-[#635bff]/10"
+            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm font-semibold outline-none transition focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/10"
           >
             {participants.map((participant) => (
               <option key={participant.userId} value={participant.userId}>
@@ -242,7 +242,7 @@ function ScopeButton({
       onClick={onClick}
       className={`flex h-11 items-center justify-center gap-2 rounded-xl border text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
         active
-          ? "border-[#cfcaff] bg-[#efedff] text-[#5c54db]"
+          ? "border-[#d7e2ff] bg-[#eef3ff] text-[#3767e8]"
           : "border-[#dedce1] bg-white text-[#696c74] hover:bg-[#faf9fb]"
       }`}
     >
