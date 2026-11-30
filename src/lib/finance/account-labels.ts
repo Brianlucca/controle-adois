@@ -1,4 +1,8 @@
 import type { FinancialAccountOption } from "@/lib/finance/account-types";
+import {
+  formatPersonDisplayName,
+  getPersonFirstName,
+} from "@/lib/identity/display-name";
 
 export interface AccountLabelParticipant {
   userId: string;
@@ -22,7 +26,7 @@ export function formatFinancialAccountParticipantNames(
     ).values(),
   );
   const firstNames = uniqueParticipants.map((participant) =>
-    getFirstName(participant.displayName),
+    getPersonFirstName(participant.displayName),
   );
   const normalizedFirstNames = firstNames.map((name) =>
     name.toLocaleLowerCase("pt-BR"),
@@ -37,7 +41,7 @@ export function formatFinancialAccountParticipantNames(
       const firstName = firstNames[index];
       if (!firstName) return "";
       return duplicateNames.has(normalizedFirstNames[index])
-        ? participant.displayName.trim()
+        ? formatPersonDisplayName(participant.displayName)
         : firstName;
     })
     .filter(Boolean);
@@ -69,21 +73,24 @@ export function getFinancialAccountOwnerLabel(
       ? participants.find((participant) => participant.isCurrentUser)
       : participants.find((participant) => !participant.isCurrentUser);
   const owner = exactOwner || ownershipOwner;
-  const firstName = getFirstName(owner?.displayName || "");
+  const firstName = getPersonFirstName(owner?.displayName || "");
   if (firstName) return firstName;
   return account.ownership === "mine" ? "Minha" : "Do parceiro";
-}
-
-function getFirstName(displayName: string) {
-  return displayName.trim().split(/\s+/)[0] || "";
 }
 
 export function formatFinancialAccountLabel(
   account: FinancialAccountOption,
   participants: AccountLabelParticipant[],
 ) {
-  const institution = getFinancialAccountInstitutionLabel(account);
   const owner = getFinancialAccountOwnerLabel(account, participants);
+  return formatFinancialAccountResolvedLabel(account, owner);
+}
+
+export function formatFinancialAccountResolvedLabel(
+  account: FinancialAccountOption,
+  owner: string,
+) {
+  const institution = getFinancialAccountInstitutionLabel(account);
   return institution.localeCompare(owner, "pt-BR", { sensitivity: "base" }) === 0
     ? institution
     : `${institution} — ${owner}`;

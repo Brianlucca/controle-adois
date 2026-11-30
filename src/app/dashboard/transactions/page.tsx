@@ -31,7 +31,7 @@ import {
   calculateFinanceOverview,
   filterAndSortTransactions,
 } from "@/lib/finance/transaction-calculations";
-import { calculateFinancialPosition } from "@/lib/finance/financial-position";
+import { calculatePeriodFinancialPosition } from "@/lib/finance/financial-position";
 import {
   Transaction,
   TransactionFormData,
@@ -686,18 +686,28 @@ export default function TransactionsPage() {
   );
   const financialPosition = useMemo(
     () =>
-      calculateFinancialPosition(
+      calculatePeriodFinancialPosition(
         snapshotTransactions,
-        todayKey,
-        dateRange.to,
-        activeAccounts.length ? currentAccountBalance : undefined,
+        {
+          todayKey,
+          period: {
+            from: uiDateRange.from,
+            to: uiDateRange.to,
+          },
+          currentCycleStartKey: cycleRange.from,
+          currentAccountBalance: activeAccounts.length
+            ? currentAccountBalance
+            : undefined,
+        },
       ),
     [
       activeAccounts.length,
       currentAccountBalance,
+      cycleRange.from,
       snapshotTransactions,
       todayKey,
-      dateRange.to,
+      uiDateRange.from,
+      uiDateRange.to,
     ],
   );
   const selectedInvestment =
@@ -815,6 +825,8 @@ export default function TransactionsPage() {
         pendingExpense={financialPosition.scheduledExpense}
         projectedBalance={financialPosition.projectedBalance}
         balance={financialPosition.availableBalance}
+        openingBalance={financialPosition.openingProjectedBalance}
+        isFuturePeriod={uiDateRange.from > todayKey}
         hideValues={hideValues}
         onToggleHideValues={toggleHideValues}
       />

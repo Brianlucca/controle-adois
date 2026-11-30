@@ -174,6 +174,13 @@ nova despesa começa pessoal e fora do acerto, que só surge quando a divisão o
 pagador escolhido cria diferença entre as pessoas.
 O seletor de conta reutiliza o resumo de saldos já carregado pelo provider
 financeiro, sem fazer uma segunda consulta ao abrir a tela de movimentações.
+Os participantes do espaço são hidratados em lote com o nome de perfil do
+Firebase Authentication ao carregar o espaço ativo. Rótulos de conta mostram
+esses nomes, nunca o endereço de e-mail; valores legados recebem um fallback
+legível até a hidratação terminar. A lista de contas usa um popover em portal,
+posicionado conforme o espaço disponível na janela para não ser recortado pelo
+modal de movimentação. Seletores, projeções e histórico de transferências usam o
+mesmo formato `instituição — titulares`, distinguindo contas das mesmas pessoas.
 O registro de movimentações pelo assistente também reutiliza essas contas e exige
 uma confirmação visual do banco antes de persistir. Metas possuem uma tela própria;
 o assistente consulta os três formatos e direciona a atualização para essa tela,
@@ -262,6 +269,13 @@ verdade, e não uma reconstrução parcial pelas movimentações carregadas. A p
 do fim do período soma o saldo disponível às entradas ainda pendentes e subtrai
 as despesas ainda pendentes, considerando também pendências vencidas e impedindo
 que uma movimentação já confirmada por paidAt seja projetada novamente.
+
+Ao consultar um ciclo futuro em Movimentações, o saldo inicial previsto carrega o
+efeito das pendências desde o início do ciclo atual até a véspera do período
+selecionado. Os cartões “A receber” e “A pagar” continuam restritos ao período
+escolhido, e o saldo final previsto aplica esses compromissos sobre o saldo inicial.
+Assim, a continuidade entre ciclos permanece visível sem reclassificar contas de
+ciclos anteriores como compromissos do ciclo consultado.
 
 Ao excluir um espaço ou a conta proprietária, o servidor usa exclusão recursiva para
 remover também todas as subcoleções financeiras, de auditoria e de segurança.

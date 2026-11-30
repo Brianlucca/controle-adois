@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { getUserWorkspaces, switchActiveWorkspace, getWorkspaceDetails } from "@/actions/workspace-actions";
+import { formatPersonDisplayName } from "@/lib/identity/display-name";
 
 export type Workspace = {
   id: string;
@@ -187,7 +188,14 @@ export function useWorkspace() {
 }
 
 function buildWorkspaceParticipants(
-  members: Array<string | { uid?: string; email?: string }> = [],
+  members: Array<
+    string | {
+      uid?: string;
+      email?: string;
+      displayName?: string;
+      name?: string;
+    }
+  > = [],
   currentUser: { uid: string; email: string | null; displayName: string | null },
 ): WorkspaceParticipant[] {
   const participants = members
@@ -200,9 +208,16 @@ function buildWorkspaceParticipants(
             : ""
           : member.email || "";
       const isCurrentUser = userId === currentUser.uid;
+      const storedDisplayName =
+        typeof member === "string"
+          ? ""
+          : member.displayName || member.name || "";
       const displayName = isCurrentUser
-        ? currentUser.displayName || email.split("@")[0] || "Você"
-        : email.split("@")[0] || "Participante";
+        ? formatPersonDisplayName(
+            currentUser.displayName || storedDisplayName || email,
+            "Você",
+          )
+        : formatPersonDisplayName(storedDisplayName || email, "Participante");
 
       return { userId, displayName, email, isCurrentUser };
     })
@@ -211,7 +226,10 @@ function buildWorkspaceParticipants(
   if (!participants.some((participant) => participant.userId === currentUser.uid)) {
     participants.unshift({
       userId: currentUser.uid,
-      displayName: currentUser.displayName || currentUser.email?.split("@")[0] || "Você",
+      displayName: formatPersonDisplayName(
+        currentUser.displayName || currentUser.email,
+        "Você",
+      ),
       email: currentUser.email || "",
       isCurrentUser: true,
     });

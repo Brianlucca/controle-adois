@@ -15,6 +15,8 @@ interface TransactionsSummaryCardsProps {
   pendingExpense: number;
   projectedBalance: number;
   balance: number;
+  openingBalance: number;
+  isFuturePeriod: boolean;
   hideValues: boolean;
   onToggleHideValues: () => void;
 }
@@ -26,6 +28,8 @@ export function TransactionsSummaryCards({
   pendingExpense,
   projectedBalance,
   balance,
+  openingBalance,
+  isFuturePeriod,
   hideValues,
   onToggleHideValues,
 }: TransactionsSummaryCardsProps) {
@@ -42,10 +46,10 @@ export function TransactionsSummaryCards({
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold text-[#506078]">
               <WalletCards size={17} className="text-[#3767e8]" />
-              Saldo disponível
+              {isFuturePeriod ? "Saldo inicial previsto" : "Saldo disponível"}
             </p>
             <p className="mt-3 text-[1.7rem] font-extrabold tracking-[-.04em] text-[#132743]">
-              {displayValue(balance)}
+              {displayValue(isFuturePeriod ? openingBalance : balance)}
             </p>
           </div>
           <button
@@ -59,7 +63,10 @@ export function TransactionsSummaryCards({
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#dfe6f2] pt-4">
           <SmallValue label="A receber" value={displayValue(pendingIncome)} />
-          <SmallValue label="Saldo previsto" value={displayValue(projectedBalance)} />
+          <SmallValue
+            label={isFuturePeriod ? "Fim do período" : "Saldo previsto"}
+            value={displayValue(projectedBalance)}
+          />
         </div>
       </article>
 
@@ -81,7 +88,7 @@ export function TransactionsSummaryCards({
         icon={CircleAlert}
         label="A pagar"
         value={displayValue(pendingExpense)}
-        description="Compromissos pendentes"
+        description="Pendentes no período"
         tone="warning"
       />
     </section>
