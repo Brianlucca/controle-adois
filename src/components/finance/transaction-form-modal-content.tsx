@@ -297,8 +297,10 @@ export function TransactionFormModalContent({
               value={formData.category}
               onChange={(event) => updateForm({ category: event.target.value })}
             >
-              {categories.slice(1).map((category) => (
-                <option key={category}>{category}</option>
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
               ))}
             </select>
           </label>
