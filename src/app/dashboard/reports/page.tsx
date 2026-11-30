@@ -534,7 +534,7 @@ export default function ReportsPage() {
               </div>
             </div>
             {categoryChartData.length ? (
-              <div className="grid flex-1 gap-4 p-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center lg:grid-cols-1 2xl:grid-cols-[180px_minmax(0,1fr)]">
+              <div className="grid min-w-0 flex-1 gap-4 p-4 sm:grid-cols-[minmax(150px,180px)_minmax(0,1fr)] sm:items-center lg:grid-cols-1">
                 <div className="relative mx-auto h-[180px] w-[180px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
