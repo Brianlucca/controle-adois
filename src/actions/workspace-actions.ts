@@ -14,8 +14,10 @@ import {
 } from "@/lib/server/workspace-session";
 import {
   applyWorkspaceMemberPermissions,
+  getWorkspaceMemberId,
   isWorkspaceMember,
   removeWorkspaceMember,
+  type WorkspaceMember,
 } from "@/lib/workspace/membership";
 import {
   buildWorkspaceMember,
@@ -36,6 +38,50 @@ async function authenticatedUid(claimedUserId?: string) {
   const user = await getAuthenticatedUser();
   if (!user || (claimedUserId && !isSameIdentity(user.uid, claimedUserId))) return null;
   return user.uid;
+}
+
+async function hydrateWorkspaceMemberProfiles(members: WorkspaceMember[]) {
+  const userIds = Array.from(
+    new Set(
+      members
+        .map((member) => getWorkspaceMemberId(member))
+        .filter((userId): userId is string => Boolean(userId)),
+    ),
+  ).slice(0, 100);
+  if (!userIds.length) return members;
+
+  try {
+    const result = await getAuth().getUsers(
+      userIds.map((userId) => ({ uid: userId })),
+    );
+    const profiles = new Map(result.users.map((profile) => [profile.uid, profile]));
+
+    return members.map((member) => {
+      const userId = getWorkspaceMemberId(member);
+      if (!userId) return member;
+      const profile = profiles.get(userId);
+      const stored = typeof member === "object" && member ? member : {};
+      const storedDisplayName =
+        "displayName" in stored && typeof stored.displayName === "string"
+          ? stored.displayName
+          : "name" in stored && typeof stored.name === "string"
+            ? stored.name
+            : "";
+      const storedEmail =
+        "email" in stored && typeof stored.email === "string"
+          ? stored.email
+          : "";
+
+      return {
+        ...stored,
+        uid: userId,
+        email: storedEmail || profile?.email || "",
+        displayName: profile?.displayName?.trim() || storedDisplayName,
+      };
+    });
+  } catch {
+    return members;
+  }
 }
 
 export async function ensurePersonalWorkspace(idToken: string, email: string) {
@@ -420,7 +466,11 @@ export async function getWorkspaceDetails(userId: string) {
     workspaceDoc = await adminDb.collection("workspaces").doc(workspaceId).get();
   }
 
-    return toWorkspaceDetails(workspaceDoc.id, workspaceDoc.data() || {});
+    const details = toWorkspaceDetails(workspaceDoc.id, workspaceDoc.data() || {});
+    return {
+      ...details,
+      members: await hydrateWorkspaceMemberProfiles(details.members),
+    };
   } catch {
     return null;
   }
