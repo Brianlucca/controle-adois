@@ -1,11 +1,17 @@
-import { Dispatch, FormEvent, SetStateAction } from "react";
+import { Dispatch, FormEvent, SetStateAction, useRef } from "react";
+import Link from "next/link";
 import {
+  Check,
   ChevronDown,
   CircleDollarSign,
+  Landmark,
   Plus,
   ReceiptText,
   Repeat2,
   Save,
+  Scale,
+  UserRound,
+  UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BankBrandIcon } from "@/components/accounts/bank-brand-icon";
@@ -13,14 +19,23 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { WorkspaceParticipant } from "@/contexts/workspace-context";
-import { addMonthsToDateKey, getLocalDateKey } from "@/lib/finance/date";
+import {
+  moneyToCents,
+  splitCentsEqually,
+} from "@/lib/finance/expense-splits";
 import type { FinancialAccountOption } from "@/lib/finance/account-types";
+import {
+  formatFinancialAccountLabel,
+  getFinancialAccountInstitutionLabel,
+  getFinancialAccountOwnerLabel,
+} from "@/lib/finance/account-labels";
 import { TransactionFormData, TransactionStatus } from "@/lib/types";
-import { formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface TransactionFormModalContentProps {
   categories: string[];
   accountOptions: FinancialAccountOption[];
+  accountOptionsLoading: boolean;
   participants: WorkspaceParticipant[];
   formData: TransactionFormData;
   isEditing: boolean;
@@ -32,6 +47,7 @@ interface TransactionFormModalContentProps {
 export function TransactionFormModalContent({
   categories,
   accountOptions,
+  accountOptionsLoading,
   participants,
   formData,
   isEditing,
@@ -59,6 +75,49 @@ export function TransactionFormModalContent({
     });
   };
 
+  const selectedAccount = accountOptions.find(
+    (account) => account.id === formData.accountId,
+  );
+  const currentParticipant =
+    participants.find((participant) => participant.isCurrentUser) ||
+    participants[0];
+  const isSharedExpense = formData.scope === "shared";
+  const expenseBeneficiaryId = formData.beneficiaryUserIds?.[0];
+  const selectExpenseOwner = (userId?: string) => {
+    if (userId) {
+      updateForm({
+        scope: "individual",
+        beneficiaryUserIds: [userId],
+        splitMethod: "equal",
+        shares: [],
+      });
+      return;
+    }
+    updateForm({
+      scope: "shared",
+      beneficiaryUserIds: participants.map((participant) => participant.userId),
+      splitMethod: "equal",
+      shares: [],
+    });
+  };
+  const statusLabel =
+    formData.status === "paid"
+      ? formData.type === "income"
+        ? "Recebido"
+        : "Pago"
+      : formData.type === "income"
+        ? "A receber"
+        : "A pagar";
+  const detailsSummary = [
+    formatDate(formData.dueDate),
+    formData.category,
+    (selectedAccount
+      ? formatFinancialAccountLabel(selectedAccount, participants)
+      : undefined) ||
+      (accountOptionsLoading ? "Carregando contas…" : "Sem conta"),
+    statusLabel,
+  ].join(" · ");
+
   return (
     <form
       onSubmit={onSubmit}
@@ -70,9 +129,13 @@ export function TransactionFormModalContent({
       }}
       className="space-y-3 text-[#0f1f36]"
     >
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#e2e7ef] bg-[#f1f4f9] p-1.5" aria-label="Tipo da movimentação">
+      <div
+        className="grid grid-cols-2 gap-1 rounded-xl bg-[#f1f4f9] p-1"
+        aria-label="Tipo da movimentação"
+      >
         <button
           type="button"
+          aria-pressed={formData.type === "income"}
           onClick={() =>
             updateForm({
               type: "income",
@@ -80,121 +143,147 @@ export function TransactionFormModalContent({
               recurrenceMonths: 12,
             })
           }
-          className={`inline-flex h-11 items-center justify-center gap-2 rounded-md text-sm font-bold transition-all ${
+          className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-bold transition ${
             formData.type === "income"
-              ? "bg-white text-[#187653] shadow-sm ring-1 ring-[#c9dfd8]"
-              : "text-[#718096] hover:bg-white/60 hover:text-[#31443b]"
+              ? "bg-white text-[#187653] shadow-sm"
+              : "text-[#718096] hover:text-[#31443b]"
           }`}
         >
-          <CircleDollarSign size={17} />
-          Entrada
+          <CircleDollarSign size={17} /> Entrada
         </button>
         <button
           type="button"
+          aria-pressed={formData.type === "expense"}
           onClick={() => updateForm({ type: "expense" })}
-          className={`inline-flex h-11 items-center justify-center gap-2 rounded-md text-sm font-bold transition-all ${
+          className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-bold transition ${
             formData.type === "expense"
-              ? "bg-white text-[#bd4f43] shadow-sm ring-1 ring-[#f0d2cc]"
-              : "text-[#718096] hover:bg-white/60 hover:text-[#31443b]"
+              ? "bg-white text-[#bd4f43] shadow-sm"
+              : "text-[#718096] hover:text-[#31443b]"
           }`}
         >
-          <ReceiptText size={17} />
-          Saída
+          <ReceiptText size={17} /> Saída
         </button>
       </div>
 
-      <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-[1.2fr_0.8fr]">
-          <label className="space-y-1.5">
-            <span className="block text-xs font-semibold text-[#5e6c80]">
-              Descrição
-            </span>
-            <Input
-              autoFocus
-              placeholder="Ex.: Mercado do bairro"
-              value={formData.description}
-              onChange={(event) =>
-                updateForm({ description: event.target.value })
-              }
-              required
-              className="h-11 bg-white text-base"
-            />
-          </label>
+      <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+        <label>
+          <span className="sr-only">Descrição</span>
+          <Input
+            autoFocus
+            aria-label="Descrição"
+            placeholder={formData.type === "income" ? "De onde veio?" : "Onde você gastou?"}
+            value={formData.description}
+            onChange={(event) => updateForm({ description: event.target.value })}
+            required
+            className="h-12 bg-white text-base"
+          />
+        </label>
+        <label>
+          <span className="sr-only">Valor</span>
+          <CurrencyInput
+            aria-label="Valor"
+            placeholder="R$ 0,00"
+            value={formData.amount}
+            onValueChange={(amount) => updateForm({ amount })}
+            required
+            className="h-12 bg-white text-right font-mono text-lg font-bold text-[#0f1f36]"
+          />
+        </label>
+      </div>
 
-          <label className="space-y-1.5">
-            <span className="block text-xs font-semibold text-[#5e6c80]">
-              Valor
-            </span>
-            <CurrencyInput
-              placeholder="0,00"
-              value={formData.amount}
-              onValueChange={(amount) => updateForm({ amount })}
-              required
-              className="h-11 bg-white font-mono text-lg font-bold text-[#0f1f36]"
-            />
-          </label>
-        </div>
-
-        <div className="flex flex-wrap gap-2" aria-label="Categorias rápidas">
-          {categories.slice(1, 7).map((category) => (
+      {formData.type === "expense" && (
+        <div className="flex min-w-0 items-center gap-2 overflow-x-auto rounded-xl border border-[#e2e7ef] bg-[#f8fafd] p-2">
+          <span className="shrink-0 pl-1 text-xs font-semibold text-[#65738a]">
+            Despesa de
+          </span>
+          {participants.map((participant) => {
+            const selected =
+              !isSharedExpense && expenseBeneficiaryId === participant.userId;
+            return (
+              <button
+                key={participant.userId}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => selectExpenseOwner(participant.userId)}
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition ${
+                  selected
+                    ? "border-[#3767e8] bg-white text-[#2854cf] shadow-sm"
+                    : "border-transparent text-[#65738a] hover:bg-white"
+                }`}
+              >
+                <UserRound size={14} />
+                {participant.displayName.split(" ")[0] ||
+                  (participant.userId === currentParticipant?.userId
+                    ? "Você"
+                    : "Seu par")}
+              </button>
+            );
+          })}
+          {participants.length > 1 ? (
             <button
-              key={category}
               type="button"
-              aria-pressed={formData.category === category}
-              onClick={() => updateForm({ category })}
-              className={`h-8 rounded-xl border px-3 text-xs font-bold transition ${
-                formData.category === category
-                  ? "border-[#2f66e8] bg-[#eaf0ff] text-[#2456cb]"
-                  : "border-[#dfe5ee] bg-white text-[#65738a] hover:border-[#b8c6d8]"
+              aria-pressed={isSharedExpense}
+              onClick={() => selectExpenseOwner()}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition ${
+                isSharedExpense
+                  ? "border-[#3767e8] bg-white text-[#2854cf] shadow-sm"
+                  : "border-transparent text-[#65738a] hover:bg-white"
               }`}
             >
-              {category}
+              <UsersRound size={14} /> Nosso
             </button>
-          ))}
+          ) : (
+            <Link
+              href="/dashboard/workspace"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-dashed border-[#b8c6d8] bg-white px-3 text-xs font-bold text-[#3767e8]"
+            >
+              <UsersRound size={14} /> Adicionar pessoa
+            </Link>
+          )}
         </div>
+      )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1.5">
-            <span className="block text-xs font-semibold text-[#5e6c80]">
-              Data
+      {formData.type === "expense" && participants.length > 1 && (
+        <ExpenseAllocationPanel
+          accountOptions={accountOptions}
+          participants={participants}
+          formData={formData}
+          updateForm={updateForm}
+        />
+      )}
+
+      <details className="group rounded-xl border border-[#e2e7ef] bg-white">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3767e8]/20 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-[#132743]">
+              Revisar detalhes
             </span>
+            <span className="mt-0.5 block truncate text-xs text-[#718096]">
+              {detailsSummary}
+            </span>
+          </span>
+          <ChevronDown
+            size={18}
+            className="shrink-0 text-[#718096] transition-transform group-open:rotate-180"
+          />
+        </summary>
+
+        <div className="grid items-start gap-3 border-t border-[#edf0f5] bg-[#f8fafd] p-3.5 sm:grid-cols-2">
+          <label className="space-y-1.5">
+            <span className="block text-xs font-semibold text-[#5e6c80]">Data</span>
             <Input
               type="date"
               value={formData.dueDate}
-              onChange={(event) => {
-                const dueDate = event.target.value;
-                updateForm({
-                  dueDate,
-                });
-              }}
+              onChange={(event) => updateForm({ dueDate: event.target.value })}
               required
-              className="h-11 bg-white"
+              className="h-10 bg-white"
             />
-            <div className="flex gap-1.5 pt-1">
-              {[0, 1].map((offset) => {
-                const date = new Date();
-                date.setDate(date.getDate() + offset);
-                const value = getLocalDateKey(date);
-                return (
-                  <button
-                    key={offset}
-                    type="button"
-                    onClick={() => updateForm({ dueDate: value })}
-                    className="rounded-lg bg-[#f1f4f8] px-2.5 py-1 text-xs font-semibold text-[#65738a] hover:bg-[#eaf0ff] hover:text-[#2456cb]"
-                  >
-                    {offset === 0 ? "Hoje" : "Amanhã"}
-                  </button>
-                );
-              })}
-            </div>
           </label>
 
           <label className="space-y-1.5">
-            <span className="block text-xs font-semibold text-[#5e6c80]">
-              Categoria
-            </span>
+            <span className="block text-xs font-semibold text-[#5e6c80]">Categoria</span>
             <select
-              className="h-11 w-full rounded-xl border border-[#d9e0ea] bg-white px-3 text-sm text-[#0f1f36] outline-none focus:border-[#3767e8] focus:ring-2 focus:ring-[#3767e8]/15"
+              className="h-10 w-full rounded-xl border border-[#d9e0ea] bg-white px-3 text-sm text-[#0f1f36] outline-none focus:border-[#3767e8] focus:ring-2 focus:ring-[#3767e8]/15"
               value={formData.category}
               onChange={(event) => updateForm({ category: event.target.value })}
             >
@@ -204,61 +293,22 @@ export function TransactionFormModalContent({
             </select>
           </label>
 
-          <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-[#5e6c80]">
-              Conta
-            </span>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Conta da movimentação">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!formData.accountId}
-                onClick={() => selectAccount("")}
-                className={`flex h-11 items-center rounded-xl border px-3 text-xs font-bold transition ${
-                  !formData.accountId
-                    ? "border-[#2f66e8] bg-[#eaf0ff] text-[#2456cb]"
-                    : "border-[#d9e0ea] bg-white text-[#65738a]"
-                }`}
-              >
-                Sem conta
-              </button>
-              {accountOptions.map((account) => (
-                <button
-                  key={account.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={formData.accountId === account.id}
-                  onClick={() => selectAccount(account.id)}
-                  className={`flex h-11 min-w-0 items-center gap-2 rounded-xl border pr-3 text-left transition ${
-                    formData.accountId === account.id
-                      ? "border-[#2f66e8] bg-[#f5f8ff]"
-                      : "border-[#d9e0ea] bg-white hover:border-[#b8c6d8]"
-                  }`}
-                >
-                  <BankBrandIcon
-                    institutionName={account.institutionName}
-                    type={account.type}
-                    className="h-9 w-9 rounded-lg"
-                  />
-                  <span className="max-w-28 truncate text-xs font-bold text-[#102540]">
-                    {account.name}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <AccountPicker
+            accounts={accountOptions}
+            participants={participants}
+            selectedAccountId={formData.accountId || ""}
+            loading={accountOptionsLoading}
+            onSelect={selectAccount}
+          />
 
           <label className="space-y-1.5">
-            <span className="block text-xs font-semibold text-[#5e6c80]">
-              Status
-            </span>
+            <span className="block text-xs font-semibold text-[#5e6c80]">Status</span>
             <select
-              className="h-11 w-full rounded-xl border border-[#d9e0ea] bg-white px-3 text-sm text-[#0f1f36] outline-none focus:border-[#3767e8] focus:ring-2 focus:ring-[#3767e8]/15"
+              className="h-10 w-full rounded-xl border border-[#d9e0ea] bg-white px-3 text-sm text-[#0f1f36] outline-none focus:border-[#3767e8] focus:ring-2 focus:ring-[#3767e8]/15"
               value={formData.status}
-              onChange={(event) => {
-                const status = event.target.value as TransactionStatus;
-                updateForm({ status });
-              }}
+              onChange={(event) =>
+                updateForm({ status: event.target.value as TransactionStatus })
+              }
             >
               <option value="paid">
                 {formData.type === "income" ? "Recebido" : "Já pago"}
@@ -268,38 +318,19 @@ export function TransactionFormModalContent({
               </option>
             </select>
           </label>
-        </div>
-      </div>
 
-      {formData.type === "expense" && (
-        <div className="border-t border-[#e2e7ef] pt-3">
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-1 py-2 text-sm font-bold text-[#3767e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3767e8]/20">
-              Mais opções
-              <span className="flex items-center gap-2 text-sm font-normal text-[#718096]">
-                {formData.isRecurrent ? "Recorrente" : "Boleto e observação"}
-                <ChevronDown
-                  size={18}
-                  className="text-[#3767e8] transition-transform group-open:rotate-180"
-                />
-              </span>
-            </summary>
-
-            <div className="mt-3 space-y-4 rounded-xl bg-[#f7f9fc] p-4">
+          {formData.type === "expense" && (
+            <div className="sm:col-span-2">
               <button
                 type="button"
                 onClick={() => updateForm({ isRecurrent: !formData.isRecurrent })}
-                className={`flex w-full items-center justify-between gap-3 rounded-xl border bg-white p-3 text-left transition ${
-                  formData.isRecurrent
-                    ? "border-[#b9c9f8]"
-                    : "border-[#d9e0ea] hover:border-[#b7c3d4]"
-                }`}
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#d9e0ea] bg-white p-3 text-left transition hover:border-[#b7c3d4]"
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${
                       formData.isRecurrent
-                        ? "bg-[#3767e8] text-white"
+                        ? "bg-[#3767e8] text-[#ffffff]"
                         : "bg-[#edf1f6] text-[#68758a]"
                     }`}
                   >
@@ -309,128 +340,428 @@ export function TransactionFormModalContent({
                     <span className="block text-sm font-bold text-[#132743]">
                       Repetir mensalmente
                     </span>
-                    <span className="block text-sm text-[#718096]">
-                      Cria os próximos lançamentos.
+                    <span className="block text-xs text-[#718096]">
+                      {formData.isRecurrent ? "Ativado" : "Opcional"}
                     </span>
                   </span>
                 </span>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-sm font-bold ${
-                    formData.isRecurrent
-                      ? "bg-[#eef3ff] text-[#2854cf]"
-                      : "bg-[#edf1f6] text-[#718096]"
-                  }`}
-                >
+                <span className="text-xs font-bold text-[#3767e8]">
                   {formData.isRecurrent ? "Sim" : "Não"}
                 </span>
               </button>
 
               {formData.isRecurrent && (
-                <div className="rounded-xl border border-[#d7e2ff] bg-[#eef3ff] p-4">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[180px_1fr] sm:items-end">
-                    <label>
-                      <span className="text-sm font-semibold text-[#5e6c80]">
-                        Número de lançamentos
-                      </span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={formData.recurrenceMonths}
-                        onChange={(event) =>
-                          updateForm({ recurrenceMonths: Number(event.target.value) })
-                        }
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#b9c9f8] bg-white px-3 text-sm text-[#132743] outline-none focus:ring-2 focus:ring-[#3767e8]/15"
-                      />
-                    </label>
-                    <p className="pb-2 text-sm text-[#5e6c80]">
-                      {formData.recurrenceMonths} lançamentos a partir de{" "}
-                      {formatDate(formData.dueDate)}.
-                    </p>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2" aria-label="Durações rápidas">
-                    {[3, 6, 12, 24].map((months) => (
-                      <button
-                        key={months}
-                        type="button"
-                        aria-pressed={formData.recurrenceMonths === months}
-                        onClick={() => updateForm({ recurrenceMonths: months })}
-                        className={`h-9 rounded-lg border px-3 text-sm font-semibold transition ${
-                          formData.recurrenceMonths === months
-                            ? "border-[#3767e8] bg-[#3767e8] text-white"
-                            : "border-[#cbd6ee] bg-white text-[#526176] hover:border-[#9fb3e8]"
-                        }`}
-                      >
-                        {months} meses
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {Array.from({
-                      length: Math.min(4, formData.recurrenceMonths),
-                    }).map((_, index) => (
-                      <span
-                        key={index}
-                        className="rounded-md bg-white px-2.5 py-1 text-sm font-semibold text-[#2854cf]"
-                      >
-                        {formatDate(addMonthsToDateKey(formData.dueDate, index))}
-                      </span>
-                    ))}
-                    {formData.recurrenceMonths > 4 && (
-                      <span className="rounded-md bg-white px-2.5 py-1 text-sm font-semibold text-[#2854cf]">
-                        +{formData.recurrenceMonths - 4}
-                      </span>
-                    )}
-                  </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-[#eef3ff] p-3">
+                  <span className="mr-1 text-xs font-semibold text-[#5e6c80]">
+                    Quantidade
+                  </span>
+                  {[3, 6, 12, 24].map((months) => (
+                    <button
+                      key={months}
+                      type="button"
+                      aria-pressed={formData.recurrenceMonths === months}
+                      onClick={() => updateForm({ recurrenceMonths: months })}
+                      className={`h-8 rounded-lg border px-2.5 text-xs font-bold ${
+                        formData.recurrenceMonths === months
+                          ? "border-[#3767e8] bg-[#3767e8] text-[#ffffff]"
+                          : "border-[#cbd6ee] bg-white text-[#526176]"
+                      }`}
+                    >
+                      {months}x
+                    </button>
+                  ))}
+                  <input
+                    aria-label="Quantidade personalizada de lançamentos"
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={formData.recurrenceMonths}
+                    onChange={(event) =>
+                      updateForm({ recurrenceMonths: Number(event.target.value) })
+                    }
+                    className="h-8 w-16 rounded-lg border border-[#cbd6ee] bg-white px-2 text-center text-xs font-bold outline-none focus:border-[#3767e8]"
+                  />
                 </div>
               )}
-
-              <Input
-                placeholder="Código de barras"
-                value={formData.barCode}
-                onChange={(event) => updateForm({ barCode: event.target.value })}
-                className="h-11 bg-white font-mono text-sm"
-              />
-              <Textarea
-                placeholder="Observação (opcional)"
-                value={formData.observation}
-                onChange={(event) => updateForm({ observation: event.target.value })}
-                className="min-h-20 rounded-xl border-[#d9e0ea] bg-white text-[#0f1f36] focus-visible:border-[#3767e8] focus-visible:ring-[#3767e8]/15"
-              />
             </div>
-          </details>
-        </div>
-      )}
+          )}
 
-      <div className="flex flex-col-reverse gap-2 border-t border-[#e2e7ef] bg-white pt-3 sm:flex-row sm:justify-end">
-        <span className="mr-auto hidden self-center text-xs text-[#8a95a5] sm:block">
-          Ctrl + Enter para salvar
+          {formData.type === "expense" && (
+            <Input
+              aria-label="Código de barras"
+              placeholder="Código de barras (opcional)"
+              value={formData.barCode}
+              onChange={(event) => updateForm({ barCode: event.target.value })}
+              className="h-10 bg-white font-mono text-sm sm:col-span-2"
+            />
+          )}
+          <Textarea
+            aria-label="Observação"
+            placeholder="Observação (opcional)"
+            value={formData.observation}
+            onChange={(event) => updateForm({ observation: event.target.value })}
+            className="min-h-16 rounded-xl border-[#d9e0ea] bg-white text-[#0f1f36] focus-visible:border-[#3767e8] focus-visible:ring-[#3767e8]/15 sm:col-span-2"
+          />
+        </div>
+      </details>
+
+      <div className="flex flex-col-reverse gap-2 border-t border-[#e2e7ef] pt-3 sm:flex-row sm:items-center sm:justify-end">
+        <span className="mr-auto hidden text-xs text-[#8a95a5] sm:block">
+          Os detalhes já estão preenchidos · Ctrl + Enter para salvar
         </span>
         {isEditing && (
           <Button
             type="button"
             variant="outline"
-            className="h-11 px-5 sm:min-w-32"
+            className="h-11 px-5"
             onClick={onCancelEdit}
           >
             Cancelar
           </Button>
         )}
-        <Button
-          type="submit"
-          className="h-11 px-5 text-sm sm:min-w-48"
-        >
+        <Button type="submit" className="h-11 px-5 text-sm sm:min-w-44">
           {isEditing ? (
             <>
               <Save size={18} className="mr-2" /> Salvar alterações
             </>
           ) : (
             <>
-              <Plus size={18} className="mr-2" /> Salvar movimentação
+              <Plus size={18} className="mr-2" /> Salvar
             </>
           )}
         </Button>
       </div>
     </form>
+  );
+}
+
+function ExpenseAllocationPanel({
+  accountOptions,
+  participants,
+  formData,
+  updateForm,
+}: {
+  accountOptions: FinancialAccountOption[];
+  participants: WorkspaceParticipant[];
+  formData: TransactionFormData;
+  updateForm: (patch: Partial<TransactionFormData>) => void;
+}) {
+  const currentParticipant =
+    participants.find((participant) => participant.isCurrentUser) ||
+    participants[0];
+  const selectedAccount = accountOptions.find(
+    (account) => account.id === formData.accountId,
+  );
+  const isShared = formData.scope === "shared";
+  const beneficiaryId = formData.beneficiaryUserIds?.[0];
+  const amountCents = moneyToCents(Number(formData.amount));
+  const customShares = formData.shares || [];
+  const customTotalCents = customShares.reduce(
+    (total, share) => total + moneyToCents(Number(share.amount)),
+    0,
+  );
+  const customDifferenceCents = amountCents - customTotalCents;
+
+  const participantName = (userId?: string) => {
+    const participant = participants.find((item) => item.userId === userId);
+    if (!participant) return "Participante";
+    return (
+      participant.displayName.split(" ")[0] ||
+      (participant.isCurrentUser ? "Você" : "Seu par")
+    );
+  };
+
+  const payerId =
+    selectedAccount?.ownership === "joint"
+      ? undefined
+      : selectedAccount?.ownerUserId ||
+        formData.paidByUserId ||
+        currentParticipant?.userId;
+  const payerLabel =
+    selectedAccount?.ownership === "joint"
+      ? "Saldo conjunto"
+      : participantName(payerId);
+  const beneficiaryLabel = participantName(beneficiaryId);
+  const allocationLabel =
+    selectedAccount?.ownership === "joint"
+      ? "Saldo conjunto · sem acerto"
+      : isShared
+        ? `Nosso · ${formData.splitMethod === "custom" ? "divisão personalizada" : "divisão igual"}`
+        : beneficiaryId === payerId
+          ? `${beneficiaryLabel} · fora do acerto`
+          : `${beneficiaryLabel} · entra no acerto`;
+
+  const selectSplitMethod = (method: "equal" | "custom") => {
+    if (method === "equal") {
+      updateForm({ splitMethod: method, shares: [] });
+      return;
+    }
+    const shares = splitCentsEqually(
+      amountCents,
+      participants.map((participant) => participant.userId),
+    ).map((share) => ({
+      userId: share.userId,
+      amount: (share.amountCents / 100).toFixed(2),
+    }));
+    updateForm({ splitMethod: method, shares });
+  };
+
+  return (
+    <details className="group rounded-xl border border-[#dce4f0] bg-[#f8fafd]">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3767e8]/20 [&::-webkit-details-marker]:hidden">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#eaf0ff] text-[#3767e8]">
+          <Scale size={17} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 text-sm font-bold text-[#132743]">
+            Acerto do ciclo
+            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#718096]">
+              Opcional
+            </span>
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-[#718096]">
+            {allocationLabel}
+          </span>
+        </span>
+        <ChevronDown
+          size={18}
+          className="shrink-0 text-[#718096] transition-transform group-open:rotate-180"
+        />
+      </summary>
+
+      <div className="border-t border-[#e2e7ef] bg-white p-3.5">
+        <p className="text-xs leading-5 text-[#65738a]">
+          O acerto só é sugerido quando alguém paga a parte do outro. Nada é cobrado ou movimentado automaticamente.
+        </p>
+
+        {isShared && (
+          <div className="mt-3 rounded-xl bg-[#f7f9fc] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#132743]">Divisão</span>
+              <div className="flex rounded-lg bg-[#e9edf4] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => selectSplitMethod("equal")}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-bold ${
+                    formData.splitMethod !== "custom"
+                      ? "bg-white text-[#132743] shadow-sm"
+                      : "text-[#718096]"
+                  }`}
+                >
+                  Igual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectSplitMethod("custom")}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-bold ${
+                    formData.splitMethod === "custom"
+                      ? "bg-white text-[#132743] shadow-sm"
+                      : "text-[#718096]"
+                  }`}
+                >
+                  Personalizar
+                </button>
+              </div>
+            </div>
+
+            {formData.splitMethod === "custom" ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {participants.map((participant) => {
+                  const share = customShares.find(
+                    (item) => item.userId === participant.userId,
+                  );
+                  return (
+                    <label key={participant.userId} className="space-y-1">
+                      <span className="text-xs font-semibold text-[#5e6c80]">
+                        {participantName(participant.userId)}
+                      </span>
+                      <CurrencyInput
+                        value={share?.amount || ""}
+                        onValueChange={(amount) =>
+                          updateForm({
+                            shares: participants.map((item) => ({
+                              userId: item.userId,
+                              amount:
+                                item.userId === participant.userId
+                                  ? amount
+                                  : customShares.find(
+                                      (current) => current.userId === item.userId,
+                                    )?.amount || "",
+                            })),
+                          })
+                        }
+                        className="h-10 bg-white font-mono font-bold"
+                      />
+                    </label>
+                  );
+                })}
+                <p
+                  className={`text-xs font-bold sm:col-span-2 ${
+                    customDifferenceCents === 0
+                      ? "text-[#178266]"
+                      : "text-[#bd4f43]"
+                  }`}
+                >
+                  {customDifferenceCents === 0
+                    ? "Divisão fechada."
+                    : customDifferenceCents > 0
+                      ? `Faltam ${formatCurrency(customDifferenceCents / 100)}.`
+                      : `Excedeu ${formatCurrency(Math.abs(customDifferenceCents) / 100)}.`}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {splitCentsEqually(
+                  amountCents,
+                  participants.map((participant) => participant.userId),
+                ).map((share) => (
+                  <span
+                    key={share.userId}
+                    className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-[#5e6c80]"
+                  >
+                    {participantName(share.userId)} · {formatCurrency(share.amountCents / 100)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-col gap-2 border-t border-[#edf0f5] pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs text-[#65738a]">
+            Pago por <strong className="text-[#132743]">{payerLabel}</strong>
+          </span>
+          {!selectedAccount && (
+            <select
+              aria-label="Quem pagou"
+              value={formData.paidByUserId || currentParticipant?.userId || ""}
+              onChange={(event) =>
+                updateForm({
+                  fundingSource: "participant",
+                  paidByUserId: event.target.value,
+                })
+              }
+              className="h-9 rounded-lg border border-[#d9e0ea] bg-white px-2.5 text-xs font-bold text-[#132743] outline-none focus:border-[#3767e8]"
+            >
+              {participants.map((participant) => (
+                <option key={participant.userId} value={participant.userId}>
+                  {participant.isCurrentUser
+                    ? "Eu paguei"
+                    : `${participantName(participant.userId)} pagou`}
+                </option>
+              ))}
+            </select>
+          )}
+          {selectedAccount?.ownership === "joint" && (
+            <span className="text-xs font-semibold text-[#178266]">
+              Saldo conjunto não gera acerto.
+            </span>
+          )}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function AccountPicker({
+  accounts,
+  participants,
+  selectedAccountId,
+  loading,
+  onSelect,
+}: {
+  accounts: FinancialAccountOption[];
+  participants: WorkspaceParticipant[];
+  selectedAccountId: string;
+  loading: boolean;
+  onSelect: (accountId: string) => void;
+}) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const selectedAccount = accounts.find(
+    (account) => account.id === selectedAccountId,
+  );
+  const select = (accountId: string) => {
+    onSelect(accountId);
+    detailsRef.current?.removeAttribute("open");
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <span className="block text-xs font-semibold text-[#5e6c80]">Conta</span>
+      <details ref={detailsRef} className="group relative">
+        <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[#d9e0ea] bg-white px-3 text-sm text-[#0f1f36] outline-none transition hover:border-[#b8c6d8] focus-visible:border-[#3767e8] focus-visible:ring-2 focus-visible:ring-[#3767e8]/15 [&::-webkit-details-marker]:hidden">
+          {loading ? (
+            <span className="truncate text-[#718096]">Carregando contas…</span>
+          ) : selectedAccount ? (
+            <>
+              <BankBrandIcon
+                institutionName={selectedAccount.institutionName}
+                type={selectedAccount.type}
+                className="h-7 w-7 rounded-lg"
+              />
+              <span className="min-w-0 flex-1 truncate font-semibold">
+                {formatFinancialAccountLabel(selectedAccount, participants)}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#f1f4f8] text-[#718096]">
+                <Landmark size={14} />
+              </span>
+              <span className="min-w-0 flex-1 truncate">Sem conta</span>
+            </>
+          )}
+          <ChevronDown
+            size={16}
+            className="ml-auto shrink-0 text-[#718096] transition-transform group-open:rotate-180"
+          />
+        </summary>
+
+        {!loading && (
+          <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-64 space-y-1 overflow-y-auto rounded-xl border border-[#d9e0ea] bg-white p-1.5 shadow-[0_18px_45px_-22px_rgba(15,31,54,.38)]">
+            <button
+              type="button"
+              onClick={() => select("")}
+              className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-[#f4f7fb]"
+            >
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f1f4f8] text-[#718096]">
+                <Landmark size={16} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-[#132743]">Sem conta</span>
+                <span className="block text-[11px] text-[#718096]">Não altera saldo bancário</span>
+              </span>
+              {!selectedAccountId && <Check size={16} className="text-[#3767e8]" />}
+            </button>
+
+            {accounts.map((account) => (
+              <button
+                key={account.id}
+                type="button"
+                onClick={() => select(account.id)}
+                className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-[#eef3ff]"
+              >
+                <BankBrandIcon
+                  institutionName={account.institutionName}
+                  type={account.type}
+                  className="h-9 w-9"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-[#132743]">
+                    {getFinancialAccountInstitutionLabel(account)}
+                  </span>
+                  <span className="block truncate text-[11px] text-[#718096]">
+                    {getFinancialAccountOwnerLabel(account, participants)}
+                  </span>
+                </span>
+                {selectedAccountId === account.id && (
+                  <Check size={16} className="shrink-0 text-[#3767e8]" />
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </details>
+    </div>
   );
 }
