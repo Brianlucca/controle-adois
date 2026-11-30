@@ -18,8 +18,10 @@ import { getFinancialCyclePreferences, updateFinancialCyclePreferences } from "@
 import { mergeTransactionRange, readFinanceCache, writeFinanceCache } from "@/lib/finance/finance-cache";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { useAuth } from "@/contexts/auth-context";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 
 function useFinanceController() {
+  const { notify } = useAppFeedback();
   const [snapshotTransactions, setSnapshotTransactions] = useState<Transaction[]>([]);
   const [accountBalances, setAccountBalances] = useState<FinancialAccount[]>([]);
   const [accountBalancesLoading, setAccountBalancesLoading] = useState(true);
@@ -284,7 +286,7 @@ function useFinanceController() {
         setSnapshotTransactions((items) => [...items, ...(res.transactions as Transaction[])]);
         void refreshAccountBalances();
       }
-      else alert((res as any).error);
+      else notify({ title: "Não foi possível registrar", description: (res as any).error, tone: "error" });
       return res;
     },
     editTransaction: async (id: string, data: any) => {
@@ -292,7 +294,7 @@ function useFinanceController() {
       if (await handleAuthError(res)) return res;
 
       if (res.success) refresh();
-      else alert((res as any).error);
+      else notify({ title: "Não foi possível atualizar", description: (res as any).error, tone: "error" });
       return res;
     },
     deleteTransaction: async (id: string) => {
@@ -316,7 +318,7 @@ function useFinanceController() {
       if (await handleAuthError(res)) return res;
 
       if (res.success) refresh();
-      else alert((res as any).error);
+      else notify({ title: "Não foi possível encerrar a recorrência", description: (res as any).error, tone: "error" });
       return res;
     },
     updateTransactionStatus: async (id: string, status: 'paid' | 'pending') => {
@@ -334,7 +336,11 @@ function useFinanceController() {
 
       if (!res.success) {
         if (previous) setSnapshotTransactions((items) => items.map((item) => item.id === id ? previous : item));
-        alert((res as any).error || "Não foi possível atualizar a conta.");
+        notify({
+          title: "Não foi possível atualizar o status",
+          description: (res as any).error || "A movimentação voltou ao estado anterior.",
+          tone: "error",
+        });
       } else {
         void refreshAccountBalances();
       }
@@ -345,7 +351,7 @@ function useFinanceController() {
       if (await handleAuthError(res)) return res;
 
       if (res.success) refresh();
-      else alert((res as any).error);
+      else notify({ title: "Não foi possível importar", description: (res as any).error, tone: "error" });
       return res;
     }
   };
