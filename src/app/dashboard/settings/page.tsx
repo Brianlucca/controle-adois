@@ -10,6 +10,7 @@ import { FinancialCategorySettings } from "@/components/settings/financial-categ
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import { useAuth } from "@/contexts/auth-context";
 import { usePreferences } from "@/contexts/preferences-context";
 import { auth } from "@/lib/firebase-client";
@@ -44,6 +45,7 @@ function Switch({ checked, disabled = false, label, onCheckedChange }: SwitchPro
 }
 
 export default function SettingsPage() {
+  const { confirm, notify } = useAppFeedback();
   const { user, loading: authLoading } = useAuth();
   const {
     hideValues,
@@ -66,9 +68,13 @@ export default function SettingsPage() {
     setLoadingProfile(true);
     try {
       await updateProfile(auth.currentUser, { displayName });
-      alert("Perfil atualizado.");
+      notify({ title: "Perfil atualizado", tone: "success" });
     } catch {
-      alert("Não foi possível atualizar o perfil.");
+      notify({
+        title: "Não foi possível atualizar o perfil",
+        description: "Confira os dados e tente novamente.",
+        tone: "error",
+      });
     } finally {
       setLoadingProfile(false);
     }
@@ -76,14 +82,35 @@ export default function SettingsPage() {
 
   const handleResetPassword = async () => {
     if (!user?.email) return;
-    await sendPasswordResetEmail(auth, user.email);
-    alert("E-mail de redefinição enviado.");
+    try {
+      await sendPasswordResetEmail(auth, user.email);
+      notify({
+        title: "E-mail de redefinição enviado",
+        description: "Confira sua caixa de entrada para criar uma nova senha.",
+        tone: "success",
+      });
+    } catch {
+      notify({
+        title: "Não foi possível enviar o e-mail",
+        description: "Aguarde um instante e tente novamente.",
+        tone: "error",
+      });
+    }
   };
 
   const handleDeleteAccount = async () => {
-    const confirmed = window.confirm(
-      "Atenção: esta ação apaga sua conta e os dados associados permanentemente. Deseja continuar?",
-    );
+    const confirmed = await confirm({
+      title: "Excluir sua conta permanentemente?",
+      description:
+        "Seu acesso e os dados pessoais associados serão apagados. Esta ação não poderá ser desfeita.",
+      confirmLabel: "Excluir minha conta",
+      tone: "danger",
+      verification: {
+        expected: "EXCLUIR",
+        label: "Digite EXCLUIR para confirmar",
+        placeholder: "EXCLUIR",
+      },
+    });
     if (!confirmed || !auth.currentUser) return;
 
     setDeletingAccount(true);
@@ -95,10 +122,18 @@ export default function SettingsPage() {
     } catch (error) {
       const firebaseError = error instanceof FirebaseError ? error : null;
       if (firebaseError?.code === "auth/requires-recent-login") {
-        alert("Faça login novamente para realizar essa ação.");
+        notify({
+          title: "Confirme sua identidade novamente",
+          description: "Entre na conta outra vez para concluir a exclusão.",
+          tone: "warning",
+        });
         await logout();
       } else {
-        alert("Não foi possível excluir a conta. Tente novamente.");
+        notify({
+          title: "Não foi possível excluir a conta",
+          description: "Seus dados foram mantidos. Tente novamente.",
+          tone: "error",
+        });
       }
     } finally {
       setDeletingAccount(false);
