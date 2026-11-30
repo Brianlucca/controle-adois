@@ -81,4 +81,27 @@ describe("financial account labels", () => {
       ),
     ).toBe("Brian");
   });
+
+  it("never exposes an email as the account owner label", () => {
+    expect(
+      getFinancialAccountOwnerLabel(
+        {
+          id: "joint",
+          name: "Nossa",
+          institutionName: "Sicoob",
+          type: "checking",
+          ownership: "joint",
+          ownerUserId: null,
+        },
+        [
+          { userId: "one", displayName: "brian@email.com", isCurrentUser: true },
+          {
+            userId: "two",
+            displayName: "larissa.silva.3005@email.com",
+            isCurrentUser: false,
+          },
+        ],
+      ),
+    ).toBe("Brian e Larissa");
+  });
 });
