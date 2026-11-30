@@ -21,6 +21,7 @@ import type {
   WorkspaceMember,
 } from "@/components/workspace/types";
 import { useWorkspace } from "@/contexts/workspace-context";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 
 type CurrentUser = {
   uid: string;
@@ -28,6 +29,7 @@ type CurrentUser = {
 };
 
 export function useWorkspaceManagement() {
+  const { confirm, notify } = useAppFeedback();
   const { activeWorkspace, setActiveWorkspace } = useWorkspace();
   const [activeData, setActiveData] = useState<WorkspaceDetails | null>(null);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
@@ -98,7 +100,11 @@ export function useWorkspaceManagement() {
 
     if (response.success) reloadPage();
     else {
-      alert(response.error);
+      notify({
+        title: "Não foi possível criar o espaço",
+        description: response.error,
+        tone: "error",
+      });
       setLoading(false);
     }
   };
@@ -115,7 +121,11 @@ export function useWorkspaceManagement() {
 
     if (response.success) reloadPage();
     else {
-      alert(response.error);
+      notify({
+        title: "Não foi possível entrar no espaço",
+        description: response.error,
+        tone: "error",
+      });
       setLoading(false);
     }
   };
@@ -145,7 +155,11 @@ export function useWorkspaceManagement() {
 
     if (response.success) reloadPage();
     else {
-      alert(response.error);
+      notify({
+        title: "Não foi possível trocar o espaço principal",
+        description: response.error,
+        tone: "error",
+      });
       setLoading(false);
     }
   };
@@ -157,7 +171,11 @@ export function useWorkspaceManagement() {
     try {
       const nextBudget = Number(editBudget);
       if (!Number.isFinite(nextBudget) || nextBudget < 100) {
-        alert("Informe uma meta de gastos de pelo menos R$ 100.");
+        notify({
+          title: "Revise a meta de gastos",
+          description: "Informe um valor de pelo menos R$ 100.",
+          tone: "warning",
+        });
         return;
       }
 
@@ -184,9 +202,17 @@ export function useWorkspaceManagement() {
           budgetLimit: nextBudget,
         });
       }
-      alert("Preferências salvas e painéis atualizados.");
+      notify({
+        title: "Preferências salvas",
+        description: "Os painéis já foram atualizados.",
+        tone: "success",
+      });
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Erro ao salvar.");
+      notify({
+        title: "Não foi possível salvar",
+        description: error instanceof Error ? error.message : "Tente novamente.",
+        tone: "error",
+      });
     } finally {
       setSavingSettings(false);
     }
@@ -194,14 +220,25 @@ export function useWorkspaceManagement() {
 
   const handleLeave = async () => {
     if (!activeData || !currentUser) return;
-    if (!confirm("Tem certeza que deseja sair do grupo?")) return;
+    const confirmed = await confirm({
+      title: "Sair deste espaço?",
+      description:
+        "Você perderá o acesso às informações compartilhadas, mas os dados do casal continuarão preservados para os demais participantes.",
+      confirmLabel: "Sair do espaço",
+      tone: "warning",
+    });
+    if (!confirmed) return;
 
     setLoading(true);
     const response = await leaveWorkspace(currentUser.uid, activeData.id);
 
     if (response.success) reloadPage();
     else {
-      alert(response.error);
+      notify({
+        title: "Não foi possível sair",
+        description: response.error,
+        tone: "error",
+      });
       setLoading(false);
     }
   };
@@ -209,17 +246,30 @@ export function useWorkspaceManagement() {
   const handleDelete = async () => {
     if (!activeData || !currentUser) return;
 
-    const confirmation = window.prompt(
-      `DIGITE O NOME DO GRUPO PARA CONFIRMAR A EXCLUSÃO:\n\n${activeData.name}`
-    );
-    if (confirmation !== activeData.name) return;
+    const confirmed = await confirm({
+      title: "Excluir nosso espaço?",
+      description:
+        "Esta ação é permanente e remove os dados compartilhados deste espaço. Para proteger vocês, confirme digitando o nome abaixo.",
+      confirmLabel: "Excluir espaço",
+      tone: "danger",
+      verification: {
+        expected: activeData.name,
+        label: "Nome do espaço",
+        placeholder: activeData.name,
+      },
+    });
+    if (!confirmed) return;
 
     setLoading(true);
     const response = await deleteWorkspace(currentUser.uid, activeData.id);
 
     if (response.success) reloadPage();
     else {
-      alert(response.error);
+      notify({
+        title: "Não foi possível excluir o espaço",
+        description: response.error,
+        tone: "error",
+      });
       setLoading(false);
     }
   };
@@ -262,7 +312,11 @@ export function useWorkspaceManagement() {
       });
     } catch {
       await loadData(currentUser.uid);
-      alert("Erro ao atualizar permissão.");
+      notify({
+        title: "Não foi possível atualizar a permissão",
+        description: "A alteração anterior foi restaurada. Tente novamente.",
+        tone: "error",
+      });
     }
   };
 
