@@ -1,28 +1,17 @@
 import Link from "next/link";
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Bell,
-  Briefcase,
-  CalendarDays,
+  BellRing,
+  CalendarCheck2,
   Check,
-  CircleDollarSign,
-  CreditCard,
-  Eye,
-  Fingerprint,
-  Landmark,
-  LayoutDashboard,
+  Heart,
+  HeartHandshake,
   LockKeyhole,
-  Menu,
-  PieChart,
-  Plus,
+  PiggyBank,
   ReceiptText,
-  Settings,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
-  Users,
-  Wallet,
+  Target,
+  UsersRound,
   WalletCards,
 } from "lucide-react";
 import {
@@ -30,470 +19,155 @@ import {
   ControleADoisMark,
 } from "@/components/controle-adois-logo";
 
-function ProductPreview() {
-  const nav = [
-    [LayoutDashboard, "Visão geral"],
-    [Wallet, "Transações"],
-    [CreditCard, "Contas & Pix"],
-    [CalendarDays, "Calendário"],
-    [PieChart, "Relatórios"],
-  ] as const;
+function CoupleBoard() {
   return (
-    <div className="landing-dashboard mx-auto max-w-[1080px] rounded-[30px] border border-[#dfe1e7] bg-[#f5f6f8] p-3 shadow-[0_45px_100px_-32px_rgba(21,26,46,.3)]">
-      <div className="overflow-hidden rounded-[22px] border border-[#e4e7ed] bg-[#f7f6f3]">
-        <div className="grid min-h-[520px] md:grid-cols-[218px_1fr]">
-          <aside className="hidden border-r border-white/5 bg-[#132743] text-white md:block">
-            <div className="flex h-16 items-center gap-3 border-b border-[#ebe9e8] px-4">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#3767e8]">
-                <ControleADoisMark className="h-5 w-5" />
-              </span>
-              <b className="text-sm tracking-tight">Controle A Dois</b>
+    <div className="couple-board" aria-label="Exemplo visual do produto">
+      <div className="couple-board-window">
+        <div className="couple-board-head">
+          <span className="couple-board-brand">
+            <ControleADoisMark className="h-5 w-5" /> Nosso espaço
+          </span>
+          <span className="couple-board-people"><i>J</i><i>M</i></span>
+        </div>
+        <div className="couple-board-content">
+          <div className="couple-board-welcome">
+            <span>Novembro</span>
+            <h2>Oi, dupla! Como está o mês?</h2>
+          </div>
+          <div className="couple-balance">
+            <span>Saldo disponível</span>
+            <strong>R$ 5.480,30</strong>
+            <div>
+              <p><small>A receber</small><b>R$ 2.200,00</b></p>
+              <p><small>Saldo previsto</small><b>R$ 4.820,00</b></p>
             </div>
-            <div className="m-3 flex items-center gap-2 rounded-xl border border-[#e5e3e4] bg-white p-2">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#f1f5ff] text-[10px] font-black text-[#3767e8]">
-                WN
-              </span>
-              <span className="min-w-0">
-                <small className="block text-[7px] font-bold uppercase tracking-wider text-[#9a9ca3]">
-                  Nosso espaço
-                </small>
-                <b className="block truncate text-[10px]">Casa da Ana e do Leo</b>
-              </span>
-            </div>
-            <p className="mb-2 mt-5 px-6 text-[7px] font-bold uppercase tracking-[.16em] text-[#aaa9ae]">
-              Principal
-            </p>
-            {nav.map(([Icon, label], i) => (
-              <div
-                key={label}
-                className={`mx-3 mb-1 flex gap-3 rounded-xl px-3 py-2.5 text-[11px] font-semibold ${i === 0 ? "bg-[#e5edff] text-[#132743]" : "text-[#b6c8c1]"}`}
-              >
-                <Icon size={15} />
-                {label}
-              </div>
-            ))}
-            <p className="mb-2 mt-5 px-6 text-[7px] font-bold uppercase tracking-[.16em] text-[#aaa9ae]">
-              Conta
-            </p>
-            <div className="mx-3 mb-1 flex gap-3 rounded-xl px-3 py-2.5 text-[11px] font-semibold text-[#70737b]">
-              <Briefcase size={15} /> Espaços e pessoas
-            </div>
-            <div className="mx-3 mb-1 flex gap-3 rounded-xl px-3 py-2.5 text-[11px] font-semibold text-[#70737b]">
-              <Settings size={15} /> Configurações
-            </div>
-          </aside>
-          <div className="min-w-0">
-            <div className="flex h-16 items-center justify-between border-b border-[#ebe9e8] bg-[#fbfaf7]/90 px-4 sm:px-6">
-              <b className="text-xs">Visão Geral</b>
-              <div className="flex items-center gap-3">
-                <span className="hidden text-right sm:block">
-                  <b className="block text-[9px] leading-none">Conta de demonstração</b>
-                  <small className="mt-1 block text-[7px] text-[#8a8d96]">
-                    controle@adois.app
-                  </small>
-                </span>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#eef3ff] text-[9px] font-bold text-[#3767e8] ring-1 ring-[#d7e2ff]">
-                  CA
-                </span>
-              </div>
-            </div>
-            <div className="p-4 sm:p-6">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="text-[8px] font-bold uppercase tracking-[.16em] text-[#3767e8]">
-                  Visão geral
-                </p>
-                <p className="mt-1 text-lg font-black tracking-[-.04em] sm:text-xl">
-                  Olá, vamos organizar o mês?
-                </p>
-                <p className="mt-1 hidden text-[9px] text-[#777a83] sm:block">
-                  O essencial do espaço de vocês.
-                </p>
-              </div>
-              <button className="flex shrink-0 gap-2 rounded-xl bg-[#3767e8] px-3 py-2.5 text-[10px] font-bold text-white">
-                <Plus size={14} />
-                <span className="hidden sm:block">Nova transação</span>
-              </button>
-            </div>
-
-            <div className="mt-4 grid gap-3 rounded-2xl border border-[#dedbe9] bg-gradient-to-br from-[#f1efff] to-[#fbfaff] p-4 sm:grid-cols-[1fr_190px] sm:items-end">
-              <div>
-                <p className="flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[.13em] text-[#7771dd]">
-                  <Wallet size={12} /> Saldo disponível hoje
-                </p>
-                <p className="mt-2 text-2xl font-black tracking-[-.05em] sm:text-3xl">
-                  R$ 8.740,50
-                </p>
-                <div className="mt-3 h-1.5 max-w-[270px] overflow-hidden rounded-full bg-[#e8e7ed]">
-                  <div className="h-full w-[42%] rounded-full bg-[#3767e8]" />
-                </div>
-                <p className="mt-1.5 text-[8px] text-[#8b8d95]">
-                  42% do limite mensal utilizado
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#e7e5ee] bg-white/80 p-3">
-                <p className="text-[8px] font-semibold text-[#81838c]">
-                  Saldo previsto
-                </p>
-                <p className="mt-1 text-base font-extrabold">R$ 9.250,00</p>
-                <p className="mt-1 text-[7px] leading-3 text-[#92949b]">
-                  Considera valores a receber e a pagar.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {[
-                {
-                  icon: ArrowUpRight,
-                  label: "Receitas no período",
-                  value: "R$ 12.850",
-                  color: "#168267",
-                  background: "#eaf8f3",
-                },
-                {
-                  icon: ArrowDownRight,
-                  label: "Despesas no período",
-                  value: "R$ 4.109",
-                  color: "#d45f51",
-                  background: "#fff0ed",
-                },
-                {
-                  icon: Sparkles,
-                  label: "Média livre por mês",
-                  value: "R$ 3.420",
-                  color: "#3767e8",
-                  background: "#eef3ff",
-                },
-              ].map(({ icon: Icon, label, value, color, background }) => (
-                <div
-                  key={label}
-                  className="flex min-w-0 items-center gap-2 rounded-xl border border-[#eaecf0] bg-white p-2.5 sm:p-3"
-                >
-                  <span
-                    className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg sm:grid"
-                    style={{ color, background }}
-                  >
-                    <Icon size={14} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[7px] font-semibold text-[#81838c] sm:text-[8px]">
-                      {label}
-                    </span>
-                    <b className="mt-1 block truncate text-[11px] sm:text-sm">
-                      {value}
-                    </b>
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 grid gap-3 lg:grid-cols-[1.45fr_1fr]">
-              <div className="overflow-hidden rounded-2xl border border-[#eaecf0] bg-white">
-                <div className="flex items-center justify-between border-b border-[#efedf0] px-4 py-3">
-                  <span>
-                    <b className="block text-[10px]">Movimentações recentes</b>
-                    <small className="text-[7px] text-[#92949b]">
-                      O que aconteceu por último neste espaço.
-                    </small>
-                  </span>
-                  <span className="text-[8px] font-bold text-[#3767e8]">
-                    Ver todas
-                  </span>
-                </div>
-                <div className="divide-y divide-[#efedf0] px-3">
-                  {[
-                    ["Mercado do bairro", "Hoje · Mercado", "− R$ 186,40"],
-                    ["Salário", "05 set · Receita", "+ R$ 6.800,00"],
-                  ].map(([description, detail, value], index) => (
-                    <div key={description} className="flex items-center gap-2 py-2.5">
-                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${index ? "bg-[#eaf8f3] text-[#168267]" : "bg-[#fff1ed] text-[#d45f51]"}`}>
-                        {index ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <b className="block truncate text-[9px]">{description}</b>
-                        <small className="block truncate text-[7px] text-[#92949b]">
-                          {detail}
-                        </small>
-                      </span>
-                      <b className={`text-[8px] ${index ? "text-[#168267]" : "text-[#44464e]"}`}>
-                        {value}
-                      </b>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="overflow-hidden rounded-2xl border border-[#eaecf0] bg-white">
-                <div className="border-b border-[#efedf0] px-4 py-3">
-                  <b className="block text-[10px]">Próximos compromissos</b>
-                  <small className="text-[7px] text-[#92949b]">
-                    Contas que merecem atenção.
-                  </small>
-                </div>
-                <div className="divide-y divide-[#efedf0] px-3">
-                  {[
-                    ["Internet", "Vence em 12/09", "R$ 119,90"],
-                    ["Energia", "Vence em 15/09", "R$ 164,30"],
-                  ].map(([description, detail, value]) => (
-                    <div key={description} className="flex items-center gap-2 py-2.5">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#fff1e9] text-[#d76e43]">
-                        <CalendarDays size={12} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <b className="block truncate text-[9px]">{description}</b>
-                        <small className="block truncate text-[7px] text-[#92949b]">
-                          {detail}
-                        </small>
-                      </span>
-                      <b className="text-[8px]">{value}</b>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+          </div>
+          <div className="couple-board-grid">
+            <article className="couple-goal">
+              <div><Target size={17} /><span>Viagem dos sonhos</span></div>
+              <strong>72%</strong><i><b /></i><small>R$ 7.200 de R$ 10.000</small>
+            </article>
+            <article className="couple-tasks">
+              <span>Próximos juntos</span>
+              <p><i className="done"><Check size={12} /></i><b>Aluguel</b><small>pago</small></p>
+              <p><i><CalendarCheck2 size={12} /></i><b>Internet</b><small>dia 28</small></p>
+              <p><i><ReceiptText size={12} /></i><b>Mercado</b><small>R$ 320</small></p>
+            </article>
           </div>
         </div>
       </div>
-    </div>
+      <span className="couple-note couple-note-one">sem “você esqueceu” ✦</span>
+      <span className="couple-note couple-note-two">plano dos dois</span>
+      <span className="couple-demo-label">Exemplo visual</span>
     </div>
   );
 }
 
-const features = [
-  [
-    Eye,
-    "Uma visão. Duas pessoas.",
-    "Receitas, despesas e contas organizadas no mesmo espaço. Cada um entende onde estão e para onde vão.",
-  ],
-  [
-    Bell,
-    "O combinado não vira cobrança.",
-    "Lembretes inteligentes mantêm pagamentos e vencimentos no radar dos dois.",
-  ],
-  [
-    ReceiptText,
-    "Do recibo ao controle.",
-    "Registre movimentações sem complicação e mantenha cada detalhe organizado.",
-  ],
-  [
-    TrendingUp,
-    "Planos que cabem no mês.",
-    "Transformem planos em orçamento, acompanhem os limites e decidam juntos o que vem primeiro.",
-  ],
+const spaces = [
+  [WalletCards, "Seu", "Autonomia sem segredo.", "Cada pessoa continua entendendo suas contas e responsabilidades.", "blue"],
+  [Heart, "Meu", "Contexto sem cobrança.", "O que importa aparece com clareza, sem transformar conversa em auditoria.", "coral"],
+  [UsersRound, "Nosso", "Um plano que é do casal.", "Receitas, despesas, orçamentos e decisões no mesmo espaço.", "lime"],
+] as const;
+
+const steps = [
+  [UsersRound, "Criem o espaço de vocês", "Comecem com um acesso e organizem a vida financeira do casal no próprio ritmo."],
+  [ReceiptText, "Registrem o que importa", "Contas, receitas, despesas e transferências ganham lugar e contexto."],
+  [Sparkles, "Decidam olhando para frente", "Saldo previsto, limites e ciclos ajudam a escolher o próximo passo."],
 ] as const;
 
 export default function LandingPage() {
   return (
-    <div className="landing-page min-h-screen overflow-hidden bg-[#fbfaf7] text-[#16171b]">
-      <header className="relative z-50 border-b border-black/[.06] bg-[#fbfaf7]/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between px-5">
-          <Link href="/">
-            <ControleADoisLogo className="landing-logo" />
-          </Link>
-          <nav className="hidden gap-8 text-sm font-semibold text-[#565963] md:flex">
-            <a href="#produto">Produto</a>
-            <a href="#como-funciona">Como funciona</a>
-            <a href="#seguranca">Segurança</a>
+    <div className="landing-page">
+      <header className="landing-header">
+        <div className="landing-nav-wrap">
+          <Link href="/" aria-label="Controle A Dois — início"><ControleADoisLogo className="landing-logo" /></Link>
+          <nav aria-label="Navegação principal">
+            <a href="#por-que">Por que a dois?</a><a href="#produto">O produto</a><a href="#seguranca">Segurança</a>
           </nav>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/auth/login"
-              className="hidden px-4 text-sm font-bold sm:block"
-            >
-              Entrar
-            </Link>
-            <Link
-              href="/auth/register"
-              className="flex items-center gap-2 rounded-full bg-[#132743] px-5 py-2.5 text-sm font-bold text-white"
-            >
-              Criar conta
-            </Link>
-            <Menu className="md:hidden" />
+          <div className="landing-nav-actions">
+            <Link href="/auth/login" className="landing-login-link">Entrar</Link>
+            <Link href="/auth/register" className="landing-main-button">Criar nosso espaço</Link>
           </div>
         </div>
       </header>
+
       <main>
-        <section className="relative px-5 pb-24 pt-16 sm:pt-24">
-          <div className="hero-orb absolute left-1/2 top-[-280px] h-[780px] w-[950px] -translate-x-1/2" />
-          <div className="relative mx-auto max-w-[1000px] text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#d7e2ff] bg-white/70 px-3 py-1.5 text-[11px] font-bold text-[#3767e8]">
-              <Sparkles size={13} /> Feito para a vida financeira a dois
+        <section className="landing-hero">
+          <div className="landing-hero-blob landing-hero-blob-one" /><div className="landing-hero-blob landing-hero-blob-two" />
+          <div className="landing-hero-grid">
+            <div className="landing-hero-copy">
+              <span className="landing-pill"><HeartHandshake size={16} /> Dinheiro em dupla, sem climão</span>
+              <h1>Façam as pazes com o <em>dinheiro do mês.</em></h1>
+              <p>Um espaço simples para organizar contas, enxergar o que vem pela frente e decidir juntos — sem planilha e sem interrogatório.</p>
+              <div className="landing-hero-actions">
+                <Link href="/auth/register" className="landing-main-button landing-main-button-large">Começar a dois</Link>
+                <a href="#produto" className="landing-soft-button">Ver como funciona</a>
+              </div>
+              <div className="landing-proof-line">
+                <span><Check size={14} /> Feito para casais</span><span><Check size={14} /> Começo rápido</span><span><Check size={14} /> Dados organizados por espaço</span>
+              </div>
             </div>
-            <h1 className="mt-7 text-[3.25rem] font-black leading-[.93] tracking-[-.065em] sm:text-[5rem] lg:text-[6.3rem]">
-              O dinheiro de vocês,{" "}
-              <span className="landing-gradient-text">
-                finalmente em sintonia.
-              </span>
-            </h1>
-            <p className="mx-auto mt-7 max-w-[650px] text-lg leading-8 text-[#61646d]">
-              Planejem, acompanhem e decidam juntos — sem planilhas confusas,
-              cobranças ou conversas que ficam para depois.
-            </p>
-            <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link
-                href="/auth/register"
-                className="rounded-full bg-[#3767e8] px-7 py-4 text-sm font-extrabold text-white"
-              >
-                Criar nosso espaço
-              </Link>
-              <a
-                href="#produto"
-                className="rounded-full border border-[#d9d9de] bg-white px-7 py-4 text-sm font-bold"
-              >
-                Conhecer o produto
-              </a>
-            </div>
-            <p className="mt-5 text-xs text-[#8b8d94]">
-              <Check className="mr-1 inline text-[#21a77d]" size={13} />
-              Registre receitas e despesas · Acompanhe contas e Pix
-            </p>
-          </div>
-          <div className="relative mx-auto mt-16 max-w-[1180px]">
-            <ProductPreview />
+            <CoupleBoard />
           </div>
         </section>
-        <section className="border-y border-black/[.06] bg-white px-5 py-14">
-          <div className="mx-auto grid max-w-[1180px] grid-cols-2 gap-10 text-center sm:grid-cols-4">
-            {[
-              ["1 lugar", "para tudo do casal"],
-              ["100%", "visível para os dois"],
-              ["Ciclo a ciclo", "orçamento acompanhado"],
-              ["0 estresse", "com a planilha"],
-            ].map(([a, b]) => (
-              <div key={a}>
-                <p className="text-3xl font-black">{a}</p>
-                <p className="mt-1 text-sm text-[#777a82]">{b}</p>
-              </div>
+
+        <section id="por-que" className="landing-together">
+          <div className="landing-section-heading">
+            <span>Vida real, números reais</span>
+            <h2>Seu, meu e nosso.<br /><em>Sem precisar misturar tudo.</em></h2>
+            <p>Organização compartilhada não precisa apagar a individualidade de ninguém.</p>
+          </div>
+          <div className="landing-space-grid">
+            {spaces.map(([Icon, label, title, text, color]) => (
+              <article key={label} className={`landing-space-card is-${color}`}>
+                <div><Icon size={22} /><span>{label}</span></div><h3>{title}</h3><p>{text}</p>
+              </article>
             ))}
           </div>
         </section>
-        <section id="produto" className="px-5 py-24 sm:py-32">
-          <div className="mx-auto max-w-[1180px]">
-            <p className="section-kicker">Clareza compartilhada</p>
-            <h2 className="mt-4 text-4xl font-black leading-none tracking-[-.05em] sm:text-6xl">
-              Menos “quem pagou?”.
-              <br />
-              <span className="text-[#777983]">Mais “vamos realizar”.</span>
-            </h2>
-            <div className="mt-14 grid gap-5 md:grid-cols-3">
-              {features.map(([Icon, a, b], i) => (
-                <article
-                  key={a}
-                  className={`feature-card ${i === 0 || i === 3 ? "md:col-span-2" : ""} ${i === 1 ? "feature-dark" : ""}`}
-                >
-                  <span className="feature-icon">
-                    <Icon size={20} />
-                  </span>
-                  <h3>{a}</h3>
-                  <p>{b}</p>
-                  <div className="feature-visual">
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                </article>
-              ))}
-            </div>
+
+        <section id="produto" className="landing-product">
+          <div className="landing-product-intro"><span>Leve por fora. Organizado por dentro.</span><h2>Tudo que o mês pede.<br /><em>Nada que complique.</em></h2></div>
+          <div className="landing-bento">
+            <article className="landing-bento-card landing-bento-main">
+              <div className="landing-card-title"><PiggyBank size={21} /><span>Visão que antecipa</span></div>
+              <h3>Saibam o que sobra antes de chegar ao fim do mês.</h3><p>O saldo previsto reúne o que já existe, o que vai entrar e as contas pendentes.</p>
+              <div className="forecast-demo"><span>Saldo previsto</span><strong>R$ 4.820,00</strong><div><i /><i /><i /><i /><i /></div></div>
+            </article>
+            <article className="landing-bento-card landing-bento-alerts">
+              <div className="landing-card-title"><BellRing size={21} /><span>Contas no radar</span></div><h3>Lembretes sem virar cobrança.</h3>
+              <div className="alert-demo"><CalendarCheck2 size={18} /><span><b>Internet</b><small>vence em 3 dias</small></span><strong>R$ 119,90</strong></div>
+              <div className="alert-demo is-paid"><Check size={18} /><span><b>Aluguel</b><small>tudo certo</small></span><strong>Pago</strong></div>
+            </article>
+            <article className="landing-bento-card landing-bento-budget">
+              <div className="landing-card-title"><Target size={21} /><span>Orçamento possível</span></div><h3>Limites que ajudam, não castigam.</h3><div className="budget-ring"><span>68<small>%</small></span></div><p>Acompanhem o realizado e a projeção do ciclo.</p>
+            </article>
+            <article className="landing-bento-card landing-bento-history">
+              <div className="landing-card-title"><ReceiptText size={21} /><span>Histórico claro</span></div><h3>Cada movimento no lugar certo.</h3><p>Receitas, despesas e transferências organizadas para os dois entenderem.</p>
+              <div className="history-demo"><span><i>☕</i><b>Café de sábado</b><small>− R$ 42,00</small></span><span><i>⌂</i><b>Conta da casa</b><small>− R$ 180,00</small></span></div>
+            </article>
           </div>
         </section>
-        <section
-          id="como-funciona"
-          className="bg-[#132743] px-5 py-24 text-white sm:py-32"
-        >
-          <div className="mx-auto grid max-w-[1180px] gap-14 lg:grid-cols-2">
-            <div>
-              <p className="section-kicker">Simples por princípio</p>
-              <h2 className="mt-4 text-4xl font-black leading-none tracking-[-.05em] sm:text-6xl">
-                Comecem em minutos. Evoluam juntos.
-              </h2>
-              <p className="mt-6 leading-7 text-[#a9abb4]">
-                A tecnologia fica nos bastidores. Vocês ficam com decisões mais
-                tranquilas e objetivos em comum.
-              </p>
-            </div>
-            <div className="space-y-3">
-              {[
-                [Users, "Criem o espaço de vocês"],
-                [WalletCards, "Registrem o que movimenta a casa"],
-                [CircleDollarSign, "Decidam com contexto"],
-              ].map(([Icon, a], i) => (
-                <div className="step-row" key={a as string}>
-                  <span>0{i + 1}</span>
-                  <Icon className="text-[#8ed3c7]" size={20} />
-                  <b>{a as string}</b>
-                </div>
-              ))}
-            </div>
+
+        <section className="landing-how"><div className="landing-how-inner">
+          <div className="landing-section-heading is-light"><span>Do primeiro acesso à rotina</span><h2>Fácil de começar.<br /><em>Gostoso de continuar.</em></h2></div>
+          <div className="landing-step-grid">{steps.map(([Icon, title, text]) => <article key={title}><Icon size={24} /><h3>{title}</h3><p>{text}</p></article>)}</div>
+        </div></section>
+
+        <section id="seguranca" className="landing-security">
+          <div className="landing-security-card">
+            <div className="landing-security-icon"><ShieldCheck size={38} /></div>
+            <div><span>Segurança sem letra miúda</span><h2>O espaço é de vocês.</h2><p>Acesso autenticado, dados separados por espaço e operações importantes com histórico.</p></div>
+            <div className="landing-security-list"><p><LockKeyhole size={17} /> Sessão protegida</p><p><UsersRound size={17} /> Acesso por participante</p><p><ReceiptText size={17} /> Registro de operações</p></div>
           </div>
         </section>
-        <section id="seguranca" className="px-5 py-24 sm:py-32">
-          <div className="mx-auto grid max-w-[1180px] gap-14 lg:grid-cols-2 lg:items-center">
-            <div className="rounded-[32px] bg-[#eef3ff] p-8">
-              <div className="rounded-[24px] bg-white p-7 shadow-xl">
-                <ShieldCheck
-                  className="rounded-2xl bg-[#3767e8] p-3 text-white"
-                  size={50}
-                />
-                <h3 className="mt-6 text-2xl font-black">
-                  O espaço é de vocês.
-                </h3>
-                {[
-                  [LockKeyhole, "Sessões protegidas"],
-                  [Fingerprint, "Acesso autenticado"],
-                  [Landmark, "Dados separados por espaço"],
-                ].map(([Icon, a]) => (
-                  <div
-                    key={a as string}
-                    className="mt-3 flex gap-3 rounded-xl bg-[#f7f7f9] px-4 py-3 text-sm font-semibold"
-                  >
-                    <Icon size={17} className="text-[#3767e8]" />
-                    {a as string}
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="section-kicker">Segurança sem atalhos</p>
-              <h2 className="mt-4 text-4xl font-black leading-none tracking-[-.05em] sm:text-6xl">
-                Privado como deve ser.
-              </h2>
-              <p className="mt-6 text-lg leading-8 text-[#6f727b]">
-                Cada espaço financeiro é isolado, cada acesso é autenticado e
-                toda ação importante deixa histórico.
-              </p>
-            </div>
-          </div>
-        </section>
-        <section className="px-5 pb-24">
-          <div className="cta-panel mx-auto max-w-[1180px] rounded-[32px] px-6 py-20 text-center text-white">
-            <p className="section-kicker">A próxima decisão começa aqui</p>
-            <h2 className="mx-auto mt-5 max-w-3xl text-4xl font-black leading-none tracking-[-.05em] sm:text-6xl">
-              Dinheiro pode aproximar vocês.
-            </h2>
-            <p className="mt-5 text-[#bbbcc5]">
-              Criem hoje o espaço financeiro da vida que estão construindo.
-            </p>
-            <Link
-              href="/auth/register"
-              className="mt-9 inline-flex gap-2 rounded-full bg-white px-7 py-4 text-sm font-extrabold text-[#132743]"
-            >
-              Começar agora
-            </Link>
-          </div>
+
+        <section className="landing-final-cta">
+          <span className="landing-final-heart"><Heart fill="currentColor" size={24} /></span><p>Uma conversa mais leve começa com uma visão mais clara.</p><h2>Vamos colocar o mês<br />no mesmo ritmo?</h2><Link href="/auth/register" className="landing-main-button landing-main-button-large">Criar nosso espaço</Link>
         </section>
       </main>
-      <footer className="border-t border-black/[.07] bg-white px-5 py-10">
-        <div className="mx-auto flex max-w-[1180px] flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <ControleADoisLogo className="landing-logo" />
-          <div className="flex gap-6 text-xs font-semibold text-[#777a82]">
-            <a href="#produto">Produto</a>
-            <a href="#seguranca">Segurança</a>
-            <Link href="/auth/login">Entrar</Link>
-          </div>
-          <p className="text-xs text-[#9a9ca3]">
-            © {new Date().getFullYear()} Controle A Dois
-          </p>
-        </div>
-      </footer>
+
+      <footer className="landing-footer"><ControleADoisLogo className="landing-logo" /><p>Finanças para a vida que vocês estão construindo.</p><div><Link href="/auth/login">Entrar</Link><a href="#seguranca">Segurança</a><span>© {new Date().getFullYear()}</span></div></footer>
     </div>
   );
 }
