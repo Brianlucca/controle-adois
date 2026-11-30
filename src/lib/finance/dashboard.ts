@@ -4,6 +4,7 @@ import {
   calculateFinancialPosition,
   calculatePeriodFinancialPosition,
 } from "@/lib/finance/financial-position";
+import { groupCategoryTotals } from "@/lib/finance/category-totals";
 
 export interface DashboardChartPoint {
   name: string;
@@ -105,10 +106,10 @@ export function calculateDashboardData(
     {},
   );
 
-  const categoryData: DashboardCategoryPoint[] = Object.entries(categoryMap)
+  const sortedCategoryData: DashboardCategoryPoint[] = Object.entries(categoryMap)
     .map(([name, value]) => ({ name, value }))
-    .sort((left, right) => right.value - left.value)
-    .slice(0, 5);
+    .sort((left, right) => right.value - left.value);
+  const categoryData = groupCategoryTotals(sortedCategoryData, 5);
 
   const recentTransactions = [...periodTransactions]
     .sort(

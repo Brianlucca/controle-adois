@@ -28,6 +28,7 @@ import { calculateFinancialAssistant } from "@/lib/finance/assistant";
 import { summarizeAccountBalances } from "@/lib/finance/account-balances";
 import { calculateDashboardData } from "@/lib/finance/dashboard";
 import { getLocalDateKey } from "@/lib/finance/date";
+import { calculateSpendingGoal } from "@/lib/finance/spending-goal";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function DashboardPage() {
@@ -58,11 +59,20 @@ export default function DashboardPage() {
   );
   const hasAccounts = activeAccounts.length > 0;
   const isFuturePeriod = dateRange.from > todayKey;
+  const spendingGoal = useMemo(
+    () =>
+      calculateSpendingGoal(
+        snapshotTransactions,
+        activeWorkspace?.budgetLimit || 0,
+        dateRange,
+      ),
+    [activeWorkspace?.budgetLimit, dateRange, snapshotTransactions],
+  );
   const data = useMemo(
     () =>
       calculateDashboardData(
         transactions,
-        activeWorkspace?.budgetLimit || 3000,
+        spendingGoal.limit,
         todayKey,
         snapshotTransactions,
         dateRange.to,
@@ -71,13 +81,13 @@ export default function DashboardPage() {
         cycleRange.from,
       ),
     [
-      activeWorkspace?.budgetLimit,
       cycleRange.from,
       dateRange.from,
       dateRange.to,
       currentAccountBalance,
       hasAccounts,
       snapshotTransactions,
+      spendingGoal.limit,
       todayKey,
       transactions,
     ],
@@ -165,24 +175,37 @@ export default function DashboardPage() {
             <p className="mt-3 max-w-xl text-sm leading-6 text-[#d3ddeb]">
               Soma dos saldos atuais das contas ativas. Entradas e contas futuras aparecem somente na projeção.
             </p>
-            <div className="mt-6 max-w-xl">
-              <div className="flex items-center justify-between gap-4 text-xs font-semibold text-[#d3ddeb]">
-                <span>Uso do orçamento de referência</span>
-                <span>{Math.round(data.budgetPercent)}%</span>
+            {spendingGoal.limit > 0 && (
+              <div className="mt-6 max-w-xl">
+                <div className="flex items-center justify-between gap-4 text-xs font-semibold text-[#d3ddeb]">
+                  <span>Meta de gastos do ciclo</span>
+                  <span>{Math.round(spendingGoal.usedPercentage)}% utilizado</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#29425f]">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      spendingGoal.status === "healthy"
+                        ? "bg-[#55d6b4]"
+                        : spendingGoal.status === "attention"
+                          ? "bg-[#f8b85d]"
+                          : "bg-[#ff7d78]"
+                    }`}
+                    style={{
+                      width: `${Math.min(spendingGoal.usedPercentage, 100)}%`,
+                    }}
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs font-semibold text-[#b8c8dc]">
+                  <span>
+                    {displayValue(spendingGoal.spent)} realizados de{" "}
+                    {displayValue(spendingGoal.limit)}
+                  </span>
+                  <span>
+                    Com pendências: {displayValue(spendingGoal.projected)}
+                  </span>
+                </div>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#29425f]">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    data.budgetPercent > 90
-                      ? "bg-[#ff7d78]"
-                      : data.budgetPercent > 70
-                        ? "bg-[#f8b85d]"
-                        : "bg-[#55d6b4]"
-                  }`}
-                  style={{ width: `${Math.min(data.budgetPercent, 100)}%` }}
-                />
-              </div>
-            </div>
+            )}
           </div>
 
           <div className="rounded-2xl bg-[#1b3658] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]">
