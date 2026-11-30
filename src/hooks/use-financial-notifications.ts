@@ -64,13 +64,13 @@ async function showNotification(title: string, body: string) {
     const registration = await navigator.serviceWorker.ready;
     await registration.showNotification(title, {
       body,
-      icon: "/app-icon.svg",
-      badge: "/app-icon.svg",
+      icon: "/app-icon.svg?v=2",
+      badge: "/app-icon.svg?v=2",
       tag: `controle-a-dois:${title}`,
       data: { url: "/dashboard" },
     });
     return;
   }
 
-  new Notification(title, { body, icon: "/app-icon.svg" });
+  new Notification(title, { body, icon: "/app-icon.svg?v=2" });
 }
