@@ -60,6 +60,35 @@ describe("financial position", () => {
     ]);
   });
 
+  it("preserves the full expense total when more than five categories exist", () => {
+    const period = [
+      transaction("housing", 700, "expense", "paid", "2026-08-01", { category: "Moradia" }),
+      transaction("market", 600, "expense", "paid", "2026-08-02", { category: "Mercado" }),
+      transaction("transport", 500, "expense", "paid", "2026-08-03", { category: "Transporte" }),
+      transaction("food", 400, "expense", "paid", "2026-08-04", { category: "Alimentação" }),
+      transaction("health", 300, "expense", "paid", "2026-08-05", { category: "Saúde" }),
+      transaction("leisure", 200, "expense", "paid", "2026-08-06", { category: "Lazer" }),
+      transaction("other", 100, "expense", "paid", "2026-08-07", { category: "Outros" }),
+    ];
+
+    const result = calculateDashboardData(
+      period,
+      3_000,
+      "2026-08-20",
+      period,
+      "2026-08-31",
+    );
+
+    expect(result.categoryData).toEqual([
+      { name: "Moradia", value: 700 },
+      { name: "Mercado", value: 600 },
+      { name: "Transporte", value: 500 },
+      { name: "Alimentação", value: 400 },
+      { name: "Saúde", value: 300 },
+      { name: "Demais categorias", value: 300 },
+    ]);
+  });
+
   it("carries historical cash and separates current from projected balance", () => {
     const snapshot = [
       transaction("opening-income", 1_000, "income", "paid", "2026-07-10"),
