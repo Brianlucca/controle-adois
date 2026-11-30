@@ -25,6 +25,30 @@ const formatLabelDate = (date: string) => {
   return `${day}/${month}/${year}`;
 };
 
+function detectFilterMode(
+  from: string,
+  to: string,
+  cycleRange?: { from: string; to: string },
+): FilterMode {
+  const today = new Date();
+  const todayKey = getLocalDateKey(today);
+  if (from === todayKey && to === todayKey) return "today";
+  if (cycleRange && from === cycleRange.from && to === cycleRange.to) {
+    return "cycle";
+  }
+  if (
+    from === getLocalDateKey(new Date(today.getFullYear(), today.getMonth(), 1)) &&
+    to === getLocalDateKey(new Date(today.getFullYear(), today.getMonth() + 1, 0))
+  ) {
+    return "month";
+  }
+  if (from === `${today.getFullYear()}-01-01` && to === `${today.getFullYear()}-12-31`) {
+    return "year";
+  }
+  if (from === "2000-01-01" && to === "2099-12-31") return "all";
+  return "custom";
+}
+
 export function DateRangeFilter({
   from,
   to,
@@ -39,7 +63,9 @@ export function DateRangeFilter({
   const [isOpen, setIsOpen] = useState(false);
   const [localCycleStart, setLocalCycleStart] = useState(cycleStartDay);
   const [savingCycle, setSavingCycle] = useState(false);
-  const [activeMode, setActiveMode] = useState<FilterMode>("cycle");
+  const [activeMode, setActiveMode] = useState<FilterMode>(() =>
+    detectFilterMode(from, to, cycleRange),
+  );
   const [showCycleSettings, setShowCycleSettings] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const cyclePreview = useMemo(
@@ -116,6 +142,7 @@ export function DateRangeFilter({
             setLocalTo(to);
             setLocalCycleStart(cycleStartDay);
             setShowCycleSettings(false);
+            setActiveMode(detectFilterMode(from, to, cycleRange));
           }
           setIsOpen((value) => !value);
         }}
@@ -134,7 +161,14 @@ export function DateRangeFilter({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 top-[calc(100%+0.5rem)] z-[120] w-[calc(100vw-1.5rem)] max-w-[360px] overflow-hidden rounded-2xl border border-[#dfe5ee] bg-white p-3 text-[#102540] shadow-[0_24px_60px_-28px_rgba(15,31,54,.42)]">
+        <>
+          <button
+            type="button"
+            aria-label="Fechar filtro de período"
+            onClick={() => setIsOpen(false)}
+            className="fixed inset-0 z-[160] bg-[#0b1628]/15 backdrop-blur-[1px] sm:hidden"
+          />
+          <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[180] max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-2xl border border-[#dfe5ee] bg-white p-3 text-[#102540] shadow-[0_24px_60px_-28px_rgba(15,31,54,.42)] sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:z-[120] sm:w-[360px] sm:max-h-[calc(100dvh-6rem)]">
           <div className="grid grid-cols-3 gap-1">
             {presets.map((preset) => (
               <button
@@ -278,7 +312,8 @@ export function DateRangeFilter({
               </div>
             </div>
           )}
-        </div>
+          </div>
+        </>
       )}
     </div>
   );
