@@ -10,6 +10,7 @@ import {
 import { BankBrandIcon } from "@/components/accounts/bank-brand-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import { useWorkspace } from "@/contexts/workspace-context";
 import type { FinancialAccount } from "@/lib/finance/account-types";
 import {
@@ -30,6 +31,7 @@ const EMPTY_FORM = {
 };
 
 export function PersonalPixKeys({ accounts }: PersonalPixKeysProps) {
+  const { confirm } = useAppFeedback();
   const { activeWorkspace } = useWorkspace();
   const [keys, setKeys] = useState<PersonalPixKey[]>([]);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -82,7 +84,13 @@ export function PersonalPixKeys({ accounts }: PersonalPixKeysProps) {
   }
 
   async function deleteKey(key: PersonalPixKey) {
-    if (!window.confirm(`Excluir a chave “${key.label}”?`)) return;
+    const confirmed = await confirm({
+      title: "Excluir chave Pix?",
+      description: `A chave “${key.label}” deixará de aparecer nas opções de recebimento.`,
+      confirmLabel: "Excluir chave",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setDeletingId(key.id);
     setError("");
     const result = await deletePersonalPixKey(key.id);
