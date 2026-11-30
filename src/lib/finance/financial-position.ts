@@ -1,5 +1,5 @@
-import { Transaction } from "@/lib/types";
 import { isCurrentCashTransaction } from "@/lib/finance/financial-metrics";
+import type { DateRange, Transaction } from "@/lib/types";
 
 export interface FinancialPosition {
   availableBalance: number;
@@ -8,41 +8,123 @@ export interface FinancialPosition {
   projectedBalance: number;
 }
 
+export interface PeriodFinancialPosition extends FinancialPosition {
+  openingProjectedBalance: number;
+}
+
+interface PeriodFinancialPositionOptions {
+  todayKey: string;
+  period: DateRange;
+  currentCycleStartKey: string;
+  currentAccountBalance?: number;
+}
+
+interface ScheduledTotals {
+  income: number;
+  expense: number;
+}
+
 export function calculateFinancialPosition(
   transactions: Transaction[],
   todayKey: string,
   projectionEndKey: string,
   currentAccountBalance?: number,
 ): FinancialPosition {
-  let transactionBalance = 0;
-  let scheduledIncome = 0;
-  let scheduledExpense = 0;
-
-  for (const transaction of transactions) {
-    const amount = Number(transaction.amount) || 0;
-    const isCurrent = isCurrentCashTransaction(transaction, todayKey);
-    if (isCurrent) {
-      if (currentAccountBalance === undefined) {
-        transactionBalance += transaction.type === "income" ? amount : -amount;
-      }
-      continue;
-    }
-
-    if (!transaction.dueDate || transaction.dueDate > projectionEndKey) continue;
-    if (transaction.category === "Investimento") continue;
-    if (transaction.type === "income") scheduledIncome += amount;
-    if (transaction.type === "expense") scheduledExpense += amount;
-  }
-
-  const availableBalance =
-    currentAccountBalance === undefined
-      ? transactionBalance
-      : Number(currentAccountBalance) || 0;
+  const availableBalance = calculateAvailableBalance(
+    transactions,
+    todayKey,
+    currentAccountBalance,
+  );
+  const scheduled = calculateScheduledTotals(
+    transactions,
+    todayKey,
+    (dueDate) => dueDate <= projectionEndKey,
+  );
 
   return {
     availableBalance,
-    scheduledIncome,
-    scheduledExpense,
-    projectedBalance: availableBalance + scheduledIncome - scheduledExpense,
+    scheduledIncome: scheduled.income,
+    scheduledExpense: scheduled.expense,
+    projectedBalance:
+      availableBalance + scheduled.income - scheduled.expense,
   };
+}
+
+export function calculatePeriodFinancialPosition(
+  transactions: Transaction[],
+  options: PeriodFinancialPositionOptions,
+): PeriodFinancialPosition {
+  const availableBalance = calculateAvailableBalance(
+    transactions,
+    options.todayKey,
+    options.currentAccountBalance,
+  );
+  const scheduled = calculateScheduledTotals(
+    transactions,
+    options.todayKey,
+    (dueDate) =>
+      dueDate >= options.period.from && dueDate <= options.period.to,
+  );
+  const carryOver =
+    options.period.from > options.todayKey
+      ? calculateScheduledTotals(
+          transactions,
+          options.todayKey,
+          (dueDate) =>
+            dueDate >= options.currentCycleStartKey &&
+            dueDate < options.period.from,
+        )
+      : { income: 0, expense: 0 };
+  const openingProjectedBalance =
+    availableBalance + carryOver.income - carryOver.expense;
+
+  return {
+    availableBalance,
+    openingProjectedBalance,
+    scheduledIncome: scheduled.income,
+    scheduledExpense: scheduled.expense,
+    projectedBalance:
+      openingProjectedBalance + scheduled.income - scheduled.expense,
+  };
+}
+
+function calculateAvailableBalance(
+  transactions: Transaction[],
+  todayKey: string,
+  currentAccountBalance?: number,
+) {
+  if (currentAccountBalance !== undefined) {
+    return Number(currentAccountBalance) || 0;
+  }
+
+  return transactions.reduce((balance, transaction) => {
+    if (!isCurrentCashTransaction(transaction, todayKey)) return balance;
+    const amount = Number(transaction.amount) || 0;
+    return balance + (transaction.type === "income" ? amount : -amount);
+  }, 0);
+}
+
+function calculateScheduledTotals(
+  transactions: Transaction[],
+  todayKey: string,
+  isInWindow: (dueDate: string) => boolean,
+): ScheduledTotals {
+  return transactions.reduce<ScheduledTotals>(
+    (totals, transaction) => {
+      if (
+        !transaction.dueDate ||
+        !isInWindow(transaction.dueDate) ||
+        transaction.category === "Investimento" ||
+        isCurrentCashTransaction(transaction, todayKey)
+      ) {
+        return totals;
+      }
+
+      const amount = Number(transaction.amount) || 0;
+      if (transaction.type === "income") totals.income += amount;
+      if (transaction.type === "expense") totals.expense += amount;
+      return totals;
+    },
+    { income: 0, expense: 0 },
+  );
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateFinancialPosition } from "./financial-position";
+import {
+  calculateFinancialPosition,
+  calculatePeriodFinancialPosition,
+} from "./financial-position";
 import { calculateDashboardData } from "./dashboard";
 import { Transaction } from "@/lib/types";
 
@@ -42,5 +45,32 @@ describe("single financial position source", () => {
     expect(position.scheduledIncome).toBe(800);
     expect(position.scheduledExpense).toBe(500);
     expect(position.projectedBalance).toBe(1_650);
+  });
+
+  it("carries the previous forecast without mixing its bills into a future cycle", () => {
+    const transactions = [
+      item("older-overdue-bill", 700, "expense", "pending", "2026-11-12"),
+      item("previous-cycle-income", 1_000, "income", "pending", "2026-12-05"),
+      item("previous-cycle-bills", 5_000, "expense", "pending", "2026-12-12"),
+      item("future-cycle-bill", 431.68, "expense", "pending", "2026-12-20"),
+      item("future-cycle-income", 200, "income", "pending", "2027-01-05"),
+      item("later-cycle-bill", 900, "expense", "pending", "2027-01-13"),
+    ];
+
+    const position = calculatePeriodFinancialPosition(
+      transactions,
+      {
+        todayKey: "2026-11-30",
+        period: { from: "2026-12-13", to: "2027-01-12" },
+        currentCycleStartKey: "2026-11-13",
+        currentAccountBalance: -318.58,
+      },
+    );
+
+    expect(position.availableBalance).toBe(-318.58);
+    expect(position.openingProjectedBalance).toBeCloseTo(-4_318.58);
+    expect(position.scheduledIncome).toBe(200);
+    expect(position.scheduledExpense).toBe(431.68);
+    expect(position.projectedBalance).toBeCloseTo(-4_550.26);
   });
 });
