@@ -3,10 +3,8 @@ import { Manrope } from "next/font/google";
 import "./globals.css";
 import "./landing.css";
 import "./app-theme.css";
-import { AuthProvider } from "@/contexts/auth-context";
-import { WorkspaceProvider } from "@/contexts/workspace-context";
-import { PreferencesProvider } from "@/contexts/preferences-context";
 import { PwaRegister } from "@/components/pwa-register";
+import { AppFeedbackProvider } from "@/components/ui/app-feedback-provider";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -17,8 +15,8 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "Controle A Dois",
   icons: {
-    icon: "/app-icon.svg",
-    apple: "/app-icon.svg",
+    icon: "/app-icon.svg?v=2",
+    apple: "/app-icon.svg?v=2",
   },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
@@ -41,14 +39,8 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={`${manrope.className} ${manrope.variable} bg-[#f7f9fc] text-[#132743] antialiased`}>
-        <AuthProvider>
-          <WorkspaceProvider>
-            <PreferencesProvider>
-              <PwaRegister />
-              {children}
-            </PreferencesProvider>
-          </WorkspaceProvider>
-        </AuthProvider>
+        <PwaRegister />
+        <AppFeedbackProvider>{children}</AppFeedbackProvider>
       </body>
     </html>
   );
