@@ -65,8 +65,12 @@ export function calculateReportsData(transactions: Transaction[], todayKey = get
   } = metrics;
   const balance = metrics.periodBalance;
 
-  const expensesByCategory = expenseTransactions
-    .filter((transaction) => transaction.category !== "Investimento")
+  const plannedExpenseTransactions = transactions.filter(
+    (transaction) =>
+      transaction.type === "expense" &&
+      transaction.category !== "Investimento",
+  );
+  const expensesByCategory = plannedExpenseTransactions
     .reduce((acc, transaction) => {
       const existing = acc.find((item) => item.name === transaction.category);
       if (existing) {
@@ -80,6 +84,7 @@ export function calculateReportsData(transactions: Transaction[], todayKey = get
       return acc;
     }, [] as CategoryTotal[])
     .sort((a, b) => b.value - a.value);
+  const categoryChartData = groupSmallerCategories(expensesByCategory, 5);
 
   const fullMark = Math.max(0, ...expensesByCategory.map((item) => item.value));
   const radarData = expensesByCategory.slice(0, 6).map((item) => ({
@@ -148,10 +153,25 @@ export function calculateReportsData(transactions: Transaction[], todayKey = get
     adjustedIncome,
     savingsRate,
     expensesByCategory,
+    categoryChartData,
     radarData,
     dailyData,
     cumulativeData,
     topExpenses,
     pendingBills,
   };
+}
+
+function groupSmallerCategories(
+  categories: CategoryTotal[],
+  visibleCategoryCount: number,
+) {
+  const visible = categories.slice(0, visibleCategoryCount);
+  const remainingTotal = categories
+    .slice(visibleCategoryCount)
+    .reduce((total, category) => total + category.value, 0);
+
+  return remainingTotal > 0
+    ? [...visible, { name: "Outras", value: remainingTotal }]
+    : visible;
 }
