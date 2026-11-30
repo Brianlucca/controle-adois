@@ -59,12 +59,8 @@ export function TransactionsSummaryCards({
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#dfe6f2] pt-4">
           <SmallValue label="A receber" value={displayValue(pendingIncome)} />
-          <SmallValue label="A pagar" value={displayValue(pendingExpense)} />
+          <SmallValue label="Saldo previsto" value={displayValue(projectedBalance)} />
         </div>
-        <p className="mt-3 text-xs font-semibold text-[#66758c]">
-          Previsão no fim do período:{" "}
-          <strong className="text-[#132743]">{displayValue(projectedBalance)}</strong>
-        </p>
       </article>
 
       <Metric

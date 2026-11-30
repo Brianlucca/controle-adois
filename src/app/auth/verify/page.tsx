@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { ControleADoisMark } from "@/components/controle-adois-logo";
 import { Button } from "@/components/ui/button";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import Link from "next/link";
 
 export default function VerifyEmailPage() {
+  const { notify } = useAppFeedback();
   const [status, setStatus] = useState("checking");
   const [resending, setResending] = useState(false);
 
@@ -44,9 +46,17 @@ export default function VerifyEmailPage() {
       setResending(true);
       try {
         await sendEmailVerification(auth.currentUser);
-        alert("Link reenviado para sua caixa de entrada.");
+        notify({
+          title: "Link reenviado",
+          description: "Confira sua caixa de entrada e também a pasta de spam.",
+          tone: "success",
+        });
       } catch {
-        alert("Aguarde alguns instantes antes de tentar novamente.");
+        notify({
+          title: "Ainda não foi possível reenviar",
+          description: "Aguarde alguns instantes antes de tentar novamente.",
+          tone: "warning",
+        });
       } finally {
         setResending(false);
       }

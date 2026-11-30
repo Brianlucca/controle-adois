@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Copy,
   FileText,
+  Heart,
   Pencil,
   PieChart,
   Repeat2,
@@ -21,6 +22,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { getLocalDateKey } from "@/lib/finance/date";
 import type { FinancialAccountOption } from "@/lib/finance/account-types";
+import { formatFinancialAccountLabel } from "@/lib/finance/account-labels";
+import type { WorkspaceParticipant } from "@/contexts/workspace-context";
 import { isOverduePendingExpense } from "@/lib/finance/transaction-calculations";
 import { Transaction, TransactionStatus } from "@/lib/types";
 import { createGoogleCalendarLink, formatDate } from "@/lib/utils";
@@ -30,6 +33,7 @@ interface TransactionDetailsModalContentProps {
   copiedField: string | null;
   canRedeemInvestment: boolean;
   account?: FinancialAccountOption;
+  participants: WorkspaceParticipant[];
   displayValue: (value: number) => string;
   onCopy: (text: string, field: string) => void;
   onStartEdit: () => void;
@@ -44,6 +48,7 @@ export function TransactionDetailsModalContent({
   copiedField,
   canRedeemInvestment,
   account,
+  participants,
   displayValue,
   onCopy,
   onStartEdit,
@@ -65,6 +70,22 @@ export function TransactionDetailsModalContent({
       : transaction.type === "income"
         ? "Recebida"
         : "Paga";
+  const participantName = (userId?: string | null) => {
+    const participant = participants.find((item) => item.userId === userId);
+    if (!participant) return "Participante anterior";
+    return (
+      participant.displayName.split(" ")[0] ||
+      (participant.isCurrentUser ? "Você" : "Seu par")
+    );
+  };
+  const allocationLabel =
+    transaction.scope === "shared"
+      ? "Nosso"
+      : participantName(transaction.beneficiaryUserIds?.[0]);
+  const payerLabel =
+    transaction.fundingSource === "joint" || account?.ownership === "joint"
+      ? "Nosso saldo"
+      : participantName(transaction.paidByUserId || account?.ownerUserId);
 
   return (
     <div className="space-y-5 pb-2 text-[#132743]">
@@ -107,7 +128,11 @@ export function TransactionDetailsModalContent({
         <DetailRow
           icon={<WalletCards size={18} />}
           label="Conta"
-          value={account?.name || "Sem conta vinculada"}
+          value={
+            account
+              ? formatFinancialAccountLabel(account, participants)
+              : "Sem conta vinculada"
+          }
         />
         <DetailRow
           icon={<Tag size={18} />}
@@ -125,6 +150,41 @@ export function TransactionDetailsModalContent({
           value={transaction.userName?.split(" ")[0] || "Você"}
         />
       </dl>
+
+      {transaction.type === "expense" && transaction.scope && (
+        <section className="rounded-2xl border border-[#e2e7ef] bg-[#ffffff] p-4">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#fff0ed] text-[#d45f51]">
+              <Heart size={17} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-[.1em] text-[#718096]">
+                De quem é e quem pagou
+              </p>
+              <p className="mt-0.5 text-sm font-extrabold text-[#132743]">
+                {allocationLabel} · pago por {payerLabel}
+              </p>
+            </div>
+          </div>
+          {transaction.scope === "shared" && transaction.shares?.length ? (
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-[#e7ebf1] pt-3">
+              {transaction.shares.map((share) => (
+                <span
+                  key={share.userId}
+                  className="rounded-full bg-[#f1f4f8] px-3 py-1.5 text-xs font-bold text-[#5e6c80]"
+                >
+                  {participantName(share.userId)} · {displayValue(share.amountCents / 100)}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {transaction.fundingSource === "joint" && (
+            <p className="mt-3 text-xs leading-5 text-[#65738a]">
+              Como saiu de uma conta conjunta, esta despesa não cria acerto entre vocês.
+            </p>
+          )}
+        </section>
+      )}
 
       {transaction.observation && (
         <section className="border-t border-[#e7ebf1] pt-4">

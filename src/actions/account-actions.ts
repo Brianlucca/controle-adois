@@ -9,6 +9,7 @@ import {
   FinancialAccountSchema,
 } from "@/lib/finance/account-schema";
 import { calculateOpeningBalanceDeltaCents } from "@/lib/finance/account-balances";
+import { formatFinancialAccountParticipantNames } from "@/lib/finance/account-labels";
 import {
   AccountOwnerOption,
   AccountTransfer,
@@ -142,8 +143,14 @@ export async function saveFinancialAccount(rawData: unknown) {
   ) {
     return { success: false, error: "Escolha uma pessoa do nosso espaço." };
   }
+  const accountName = getGeneratedAccountName(
+    workspaceSnapshot.data() || {},
+    context.user.uid,
+    context.user.name || context.user.email || "Você",
+    ownerUserId,
+  );
   const accountData = {
-    name: parsed.data.name,
+    name: accountName,
     institutionName: parsed.data.institutionName || null,
     type: parsed.data.type,
     ownership: ownerUserId
@@ -215,6 +222,12 @@ export async function updateFinancialAccount(
     ) {
       return { success: false, error: "Escolha uma pessoa do nosso espaço." };
     }
+    const accountName = getGeneratedAccountName(
+      workspaceSnapshot.data() || {},
+      context.user.uid,
+      context.user.name || context.user.email || "Você",
+      ownerUserId,
+    );
 
     await runAccountBalanceTransaction(workspaceRef, async (transaction) => {
       const current = await transaction.get(accountRef);
@@ -247,7 +260,7 @@ export async function updateFinancialAccount(
       }
 
       const changes = {
-        name: parsed.data.name,
+        name: accountName,
         institutionName: parsed.data.institutionName || null,
         type: parsed.data.type,
         ownership: ownerUserId
@@ -789,4 +802,22 @@ function getOwnershipOptions(
     ...options.filter((option) => option.id === currentUserId),
     ...options.filter((option) => option.id !== currentUserId),
   ];
+}
+
+function getGeneratedAccountName(
+  workspace: Record<string, unknown>,
+  currentUserId: string,
+  currentUserLabel: string,
+  ownerUserId: string | null,
+) {
+  const participants = getOwnershipOptions(
+    workspace,
+    currentUserId,
+    currentUserLabel,
+  ).map((option) => ({
+    userId: option.id,
+    displayName: option.label,
+    isCurrentUser: option.id === currentUserId,
+  }));
+  return formatFinancialAccountParticipantNames(participants, ownerUserId);
 }

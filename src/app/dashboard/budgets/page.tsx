@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   CircleDollarSign,
   Gauge,
-  Loader2,
   Pencil,
   Plus,
   ReceiptText,
@@ -25,6 +24,7 @@ import {
 } from "@/actions/budget-actions";
 import { BudgetFormPanel } from "@/components/budgets/budget-form-panel";
 import { Button } from "@/components/ui/button";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import { usePreferences } from "@/contexts/preferences-context";
 import {
   useWorkspace,
@@ -68,6 +68,7 @@ const PROGRESS_STYLE: Record<BudgetHealth, string> = {
 };
 
 export default function BudgetsPage() {
+  const { confirm } = useAppFeedback();
   const {
     snapshotTransactions,
     cycleRange,
@@ -250,7 +251,13 @@ export default function BudgetsPage() {
   }
 
   async function handleArchive(budget: FinancialBudget) {
-    if (!window.confirm(`Arquivar o limite de ${budget.category}?`)) return;
+    const confirmed = await confirm({
+      title: "Arquivar este limite?",
+      description: `O limite de ${budget.category} sairá da visão principal e poderá ser restaurado depois.`,
+      confirmLabel: "Arquivar limite",
+      tone: "warning",
+    });
+    if (!confirmed) return;
     const result = await archiveFinancialBudget(budget.id, activeWorkspace?.id);
     if (!result.success) {
       setError(
@@ -275,7 +282,13 @@ export default function BudgetsPage() {
   }
 
   async function handleDelete(budget: FinancialBudget) {
-    if (!window.confirm(`Excluir definitivamente o orçamento de ${budget.category}? Essa ação não altera as movimentações nem os saldos.`)) return;
+    const confirmed = await confirm({
+      title: "Excluir orçamento definitivamente?",
+      description: `O orçamento de ${budget.category} será removido. Movimentações e saldos não serão alterados.`,
+      confirmLabel: "Excluir orçamento",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     const result = await deleteFinancialBudget(budget.id, activeWorkspace?.id);
     if (!result.success) {
       setError(

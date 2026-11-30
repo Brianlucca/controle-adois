@@ -1,39 +1,36 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   signInWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  LockKeyhole,
+  Mail,
+  X,
+} from "lucide-react";
 import { auth } from "@/lib/firebase-client";
 import { createClientSession } from "@/lib/auth/client-session";
 import { ensurePersonalWorkspace } from "@/actions/workspace-actions";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Loader2,
-  Lock,
-  Mail,
-  AlertCircle,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  X,
-  CheckCircle2,
-} from "lucide-react";
-import { ControleADoisMark } from "@/components/controle-adois-logo";
-import Link from "next/link";
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
@@ -48,14 +45,9 @@ export default function LoginPage() {
     setError("");
 
     try {
-      const userCredential = await signInWithEmailAndPassword(
-        auth,
-        email,
-        password,
-      );
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       const idToken = await user.getIdToken();
-
       const result = await createClientSession(idToken);
 
       if (!result.success) {
@@ -65,10 +57,7 @@ export default function LoginPage() {
         return;
       }
 
-      const workspace = await ensurePersonalWorkspace(
-        idToken,
-        user.email || email,
-      );
+      const workspace = await ensurePersonalWorkspace(idToken, user.email || email);
       if (workspace.error) {
         await signOut(auth);
         setError("Não foi possível carregar seu espaço. Tente novamente.");
@@ -76,17 +65,10 @@ export default function LoginPage() {
         return;
       }
 
-      // A full document navigation remounts the authentication, workspace and
-      // finance providers only after the session cookie has been committed.
-      // Client-side navigation can race those providers against session setup.
       window.location.replace("/dashboard");
-    } catch (error) {
-      const errorCode = error instanceof FirebaseError ? error.code : "";
-      if (
-        errorCode === "auth/invalid-credential" ||
-        errorCode === "auth/user-not-found" ||
-        errorCode === "auth/wrong-password"
-      ) {
+    } catch (caughtError) {
+      const errorCode = caughtError instanceof FirebaseError ? caughtError.code : "";
+      if (["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password"].includes(errorCode)) {
         setError("E-mail ou senha incorretos.");
       } else if (errorCode === "auth/too-many-requests") {
         setError("Muitas tentativas. Tente novamente mais tarde.");
@@ -102,12 +84,6 @@ export default function LoginPage() {
     setForgotLoading(true);
     setForgotMessage(null);
 
-    if (!forgotEmail) {
-      setForgotMessage({ type: "error", text: "Digite seu e-mail." });
-      setForgotLoading(false);
-      return;
-    }
-
     try {
       await sendPasswordResetEmail(auth, forgotEmail);
       setForgotMessage({
@@ -115,274 +91,115 @@ export default function LoginPage() {
         text: "Se o e-mail estiver cadastrado, você receberá um link de recuperação.",
       });
       setForgotEmail("");
-    } catch (error) {
-      const errorCode = error instanceof FirebaseError ? error.code : "";
-      if (errorCode === "auth/user-not-found") {
+    } catch (caughtError) {
+      const errorCode = caughtError instanceof FirebaseError ? caughtError.code : "";
+      if (errorCode === "auth/invalid-email") {
+        setForgotMessage({ type: "error", text: "Confira o formato do e-mail." });
+      } else if (errorCode === "auth/user-not-found") {
         setForgotMessage({
           type: "success",
           text: "Se o e-mail estiver cadastrado, você receberá um link de recuperação.",
         });
         setForgotEmail("");
-      } else if (errorCode === "auth/invalid-email") {
-        setForgotMessage({
-          type: "error",
-          text: "Formato de e-mail inválido.",
-        });
       } else {
-        setForgotMessage({
-          type: "error",
-          text: "Erro ao processar solicitação. Tente novamente.",
-        });
+        setForgotMessage({ type: "error", text: "Não foi possível enviar agora. Tente novamente." });
       }
     } finally {
       setForgotLoading(false);
     }
   }
 
+  function openPasswordReset() {
+    setForgotEmail(email);
+    setForgotMessage(null);
+    setShowForgotModal(true);
+  }
+
   return (
-    <div className="auth-page fixed inset-0 z-50 grid h-screen w-full overflow-hidden bg-[#fbfaf7] font-sans lg:grid-cols-[.92fr_1.08fr]">
-      <div className="relative flex h-full flex-col items-center justify-center overflow-y-auto bg-[#fbfaf7] px-6 py-12 lg:px-16 xl:px-24">
-        <div className="w-full max-w-[400px] mx-auto space-y-8">
-          <div className="space-y-2 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 text-slate-900 mb-2 justify-center lg:justify-start">
-              <div className="rounded-xl border border-[#dce4f0] bg-white p-2 shadow-sm">
-                <ControleADoisMark className="h-6 w-6" />
-              </div>
-              <span className="font-bold text-xl tracking-tight">
-                Controle A Dois
-              </span>
-            </div>
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              Bem-vindo de volta
-            </h1>
-            <p className="text-slate-500 text-sm">
-              Entre para gerenciar suas finanças.
-            </p>
+    <AuthShell mode="login">
+      <div className="w-full">
+        <span className="text-xs font-extrabold uppercase tracking-[.14em] text-[#6978e8]">Bom ver você por aqui</span>
+        <h1 className="mt-3 text-[2.55rem] font-black leading-[1.02] tracking-[-.055em] text-[#17352f]">Entre no espaço de vocês.</h1>
+        <p className="mt-3 text-[15px] leading-6 text-[#6d7c77]">Dois campos e vocês já voltam para o plano do mês.</p>
+
+        <form onSubmit={handleLogin} className="mt-8 space-y-5">
+          <div className="space-y-2">
+            <label htmlFor="login-email" className="text-sm font-extrabold text-[#29453f]">E-mail</label>
+            <Input
+              type="email"
+              id="login-email"
+              name="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              placeholder="voce@email.com"
+              className="h-14 rounded-2xl border-[#d8ddd5] bg-white px-4 text-base focus-visible:border-[#6978e8] focus-visible:ring-[#6978e8]/15"
+            />
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-email"
-                className="text-xs font-bold text-slate-700 uppercase tracking-wide"
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-4">
+              <label htmlFor="login-password" className="text-sm font-extrabold text-[#29453f]">Senha</label>
+              <button type="button" onClick={openPasswordReset} className="text-xs font-extrabold text-[#5c69ce] hover:underline">Esqueci minha senha</button>
+            </div>
+            <div className="relative">
+              <Input
+                type={showPassword ? "text" : "password"}
+                id="login-password"
+                name="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                placeholder="Digite sua senha"
+                className="h-14 rounded-2xl border-[#d8ddd5] bg-white px-4 pr-12 text-base focus-visible:border-[#6978e8] focus-visible:ring-[#6978e8]/15"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((current) => !current)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                className="absolute right-4 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[#788681] hover:bg-[#f1f3ee] hover:text-[#17352f]"
               >
-                E-mail
-              </label>
-              <div className="relative">
-                <Mail
-                  className="absolute left-3 top-3.5 text-slate-400"
-                  size={18}
-                />
-                <Input
-                  type="email"
-                  id="login-email"
-                  name="email"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  placeholder="exemplo@email.com"
-                  className="pl-10 h-12 bg-slate-50 text-slate-900 border-slate-200 focus:bg-white focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all rounded-lg"
-                />
-              </div>
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center">
-                <label
-                  htmlFor="login-password"
-                  className="text-xs font-bold text-slate-700 uppercase tracking-wide"
-                >
-                  Senha
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowForgotModal(true);
-                    setForgotMessage(null);
-                    setForgotEmail("");
-                  }}
-                  className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline"
-                >
-                  Esqueceu a senha?
-                </button>
-              </div>
-              <div className="relative">
-                <Lock
-                  className="absolute left-3 top-3.5 text-slate-400"
-                  size={18}
-                />
-                <Input
-                  type={showPassword ? "text" : "password"}
-                  id="login-password"
-                  name="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  placeholder="******"
-                  className="pl-10 pr-10 h-12 text-slate-900 bg-slate-50 border-slate-200 focus:bg-white focus:ring-2 focus:ring-slate-900 focus:border-transparent rounded-lg"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-700"
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <div className="p-4 bg-red-50 text-red-700 text-sm rounded-lg flex items-start gap-3 border-l-4 border-red-600 animate-in fade-in">
-                <AlertCircle size={18} className="shrink-0 mt-0.5" />
-                <span className="font-medium">{error}</span>
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              disabled={loading}
-              className="mt-2 h-12 w-full rounded-xl bg-[#3767e8] text-base font-bold text-white hover:bg-[#2854cf]"
-            >
-              {loading ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <span className="flex items-center gap-2">
-                  Entrar <ArrowRight size={18} />
-                </span>
-              )}
-            </Button>
-
-            <p className="text-center text-sm text-slate-500 pt-2">
-              Não tem uma conta?{" "}
-              <Link
-                href="/auth/register"
-                className="font-bold text-slate-900 hover:underline"
-              >
-                Cadastre-se
-              </Link>
-            </p>
-          </form>
-        </div>
-
-        <div className="mt-8 lg:hidden text-center text-xs text-slate-400">
-          &copy; 2025 Controle A Dois.
-        </div>
-      </div>
-
-      <div className="auth-art relative hidden h-full overflow-hidden bg-[#1b1c22] lg:block">
-        <div className="relative z-10 h-full flex flex-col justify-end p-16 xl:p-24 text-white max-w-2xl">
-          <div className="mb-8">
-            <h2 className="text-5xl font-bold leading-tight mb-6">
-              Assuma o controle <br />
-              <span className="text-teal-500">do seu futuro.</span>
-            </h2>
-            <p className="text-lg text-slate-300 leading-relaxed font-light">
-              Visualize seus gastos, planeje investimentos e alcance a liberdade
-              financeira com inteligência.
-            </p>
           </div>
 
-          <div className="flex items-center gap-4 text-sm text-slate-400 font-medium tracking-wider uppercase">
-            <div className="h-px w-12 bg-teal-600"></div>
-            Plataforma Segura
-          </div>
-        </div>
+          {error && (
+            <div role="alert" className="flex items-start gap-3 rounded-2xl border border-[#f3c8c0] bg-[#fff0ed] p-4 text-sm font-semibold text-[#a84135]">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" /><span>{error}</span>
+            </div>
+          )}
+
+          <Button type="submit" disabled={loading} className="h-14 w-full rounded-2xl bg-[#17352f] text-base text-white shadow-none hover:bg-[#244a42]">
+            {loading ? <><Loader2 className="mr-2 animate-spin" size={18} /> Entrando...</> : "Entrar no nosso espaço"}
+          </Button>
+        </form>
+
+        <p className="mt-7 text-center text-sm text-[#6d7c77]">
+          Primeira vez por aqui? <Link href="/auth/register" className="font-extrabold text-[#5c69ce] hover:underline">Criar uma conta</Link>
+        </p>
       </div>
 
       {showForgotModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl scale-100 animate-in zoom-in-95 duration-200 relative">
-            <button
-              onClick={() => setShowForgotModal(false)}
-              className="absolute right-4 top-4 text-slate-400 hover:text-slate-700 transition-colors"
-            >
-              <X size={20} />
-            </button>
-
-            <div className="mb-6">
-              <div className="h-12 w-12 bg-teal-100 text-teal-700 rounded-xl flex items-center justify-center mb-4">
-                <Lock size={24} />
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-[#17352f]/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="password-reset-title">
+          <div className="relative w-full max-w-md rounded-[26px] bg-[#fffdf8] p-6 shadow-2xl sm:p-8">
+            <button type="button" onClick={() => setShowForgotModal(false)} aria-label="Fechar" className="absolute right-5 top-5 rounded-xl p-2 text-[#788681] hover:bg-[#f0f2ed]"><X size={19} /></button>
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#dfe3ff] text-[#5c69ce]"><LockKeyhole size={23} /></div>
+            <h2 id="password-reset-title" className="mt-5 text-2xl font-black tracking-[-.04em] text-[#17352f]">Vamos recuperar seu acesso.</h2>
+            <p className="mt-2 text-sm leading-6 text-[#6d7c77]">Informe seu e-mail. Se houver uma conta, enviaremos as instruções.</p>
+            <form onSubmit={handleForgotPassword} className="mt-6 space-y-4">
+              <div className="space-y-2">
+                <label htmlFor="forgot-email" className="text-sm font-extrabold text-[#29453f]">E-mail</label>
+                <div className="relative"><Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#85918d]" /><Input type="email" id="forgot-email" autoComplete="email" value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} required placeholder="voce@email.com" className="h-14 rounded-2xl pl-11 text-base" /></div>
               </div>
-              <h3 className="text-xl font-bold text-slate-900">
-                Redefinir Senha
-              </h3>
-              <p className="text-slate-500 text-sm mt-1">
-                Digite seu e-mail e nós enviaremos um link de recuperação se a
-                conta existir.
-              </p>
-            </div>
-
-            <form onSubmit={handleForgotPassword} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="forgot-email"
-                  className="text-xs font-bold text-slate-700 uppercase tracking-wide"
-                >
-                  Seu E-mail
-                </label>
-                <div className="relative">
-                  <Mail
-                    className="absolute left-3 top-3.5 text-slate-400"
-                    size={18}
-                  />
-                  <Input
-                    type="email"
-                    id="forgot-email"
-                    name="email"
-                    autoComplete="email"
-                    value={forgotEmail}
-                    onChange={(e) => setForgotEmail(e.target.value)}
-                    required
-                    placeholder="exemplo@email.com"
-                    className="pl-10 h-12 bg-slate-50 text-slate-900 border-slate-200 focus:bg-white focus:ring-2 focus:ring-teal-700 focus:border-transparent transition-all rounded-lg"
-                  />
-                </div>
-              </div>
-
-              {forgotMessage && (
-                <div
-                  className={`p-4 rounded-lg flex items-start gap-3 border-l-4 text-sm ${
-                    forgotMessage.type === "success"
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-500"
-                      : "bg-red-50 text-red-700 border-red-600"
-                  }`}
-                >
-                  {forgotMessage.type === "success" ? (
-                    <CheckCircle2 size={18} className="shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertCircle size={18} className="shrink-0 mt-0.5" />
-                  )}
-                  <span className="font-medium">{forgotMessage.text}</span>
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowForgotModal(false)}
-                  className="h-11 flex-1 border-slate-200 bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={forgotLoading || forgotMessage?.type === "success"}
-                  className="flex-1 h-11 bg-teal-700 hover:bg-teal-700 text-white font-bold"
-                >
-                  {forgotLoading ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    "Enviar Link"
-                  )}
-                </Button>
-              </div>
+              {forgotMessage && <div aria-live="polite" className={`flex gap-3 rounded-2xl p-4 text-sm font-semibold ${forgotMessage.type === "success" ? "bg-[#edf7e4] text-[#397154]" : "bg-[#fff0ed] text-[#a84135]"}`}>{forgotMessage.type === "success" ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}<span>{forgotMessage.text}</span></div>}
+              <Button type="submit" disabled={forgotLoading || forgotMessage?.type === "success"} className="h-14 w-full rounded-2xl bg-[#17352f] text-white shadow-none hover:bg-[#244a42]">{forgotLoading ? <Loader2 className="animate-spin" /> : "Enviar link de acesso"}</Button>
             </form>
           </div>
         </div>
       )}
-    </div>
+    </AuthShell>
   );
 }

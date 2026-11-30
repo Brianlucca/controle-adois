@@ -7,6 +7,7 @@ import { AssistantMessage, FinancialGoal } from "./types";
 export interface AssistantContext {
   allTransactions?: Transaction[];
   availableBalance?: number;
+  goalSummaries?: string[];
   range?: { from: string; to: string };
 }
 
@@ -14,14 +15,14 @@ export const ASSISTANT_QUICK_QUESTIONS = [
   "Quanto gastei hoje?", "Quanto recebi hoje?", "Onde gastei mais neste ciclo?",
   "Quanto ainda tenho a receber?", "Quanto ainda tenho a pagar?",
   "Vai sobrar quanto no fim do ciclo?", "Tenho contas atrasadas?",
-  "Qual é minha próxima conta?", "Como estão meus objetivos?",
+  "Qual é minha próxima conta?", "Como estão nossas metas?",
 ] as const;
 
 export const ASSISTANT_QUESTION_GROUPS = [
   { title: "Dia a dia", questions: ["Quanto gastei hoje?", "Quanto recebi hoje?", "Quanto gastei ontem?", "Quanto gastei esta semana?"] },
   { title: "Meu ciclo", questions: ["Onde gastei mais neste ciclo?", "Vai sobrar quanto no fim do ciclo?", "Quanto gastei neste mês?"] },
   { title: "Pendências", questions: ["Quanto ainda tenho a receber?", "Quanto ainda tenho a pagar?", "Tenho contas atrasadas?", "Qual é minha próxima conta?"] },
-  { title: "Planejamento", questions: ["Como estão meus objetivos?", "Onde posso economizar?"] },
+  { title: "Planejamento", questions: ["Onde posso economizar?", "Como estão nossas metas?"] },
 ] as const;
 
 export function buildProactiveMessages(transactions: Transaction[], goals: FinancialGoal[]): AssistantMessage[] {
@@ -58,9 +59,12 @@ export function answerWithoutAI(question: string, transactions: Transaction[], g
   const incomes = periodItems.filter((item) => item.type === "income" && item.status === "paid");
   const messages = buildProactiveMessages(transactions, goals);
 
-  if (/(ajuda|pode fazer|o que voce|comandos|perguntas)/.test(text)) return "Eu sou o Assistente Controle. Consulto seus lançamentos sem enviar dados para serviços externos. Posso responder sobre hoje, ontem, semana, mês, ciclo, entradas, gastos, categorias, lojas, pendências, atrasos, previsão e objetivos.";
+  if (/(ajuda|pode fazer|o que voce|comandos|perguntas)/.test(text)) return "Eu sou o Assistente Controle. Consulto seus lançamentos sem enviar dados para serviços externos. Posso responder sobre hoje, ontem, semana, mês, ciclo, entradas, gastos, categorias, lojas, pendências, atrasos e previsão.";
   if (/(meta|objetivo|carro|casa|viagem)/.test(text)) {
-    if (!goals.length) return "Você ainda não tem um objetivo. Crie um com valor, quanto já possui e data desejada; eu calculo quanto separar por mês e acompanho o progresso.";
+    if (context.goalSummaries?.length) {
+      return `${context.goalSummaries.join("\n")}\nAbra Metas para atualizar o progresso ou criar um novo plano.`;
+    }
+    if (!goals.length) return "Ainda não há metas cadastradas neste espaço. Abra a tela Metas para criar um plano de valor, etapas ou constância.";
     return goals.map((goal) => { const remaining = Math.max(goal.targetAmount - goal.currentAmount, 0); return `${goal.name}: ${money(goal.currentAmount)} de ${money(goal.targetAmount)} (${Math.min(100, goal.currentAmount / goal.targetAmount * 100).toFixed(0)}%). Falta ${money(remaining)}; separe aproximadamente ${money(remaining / monthsUntil(goal.targetDate, today))} por mês.`; }).join("\n");
   }
   const namedSearch = extractNamedSearch(text);

@@ -6,3 +6,6 @@ export const ACCOUNT_BALANCES_CHANGED_EVENT =
 
 export const FINANCIAL_CATEGORIES_CHANGED_EVENT =
   "controle-adois:financial-categories-changed";
+
+export const FINANCIAL_GOALS_CHANGED_EVENT =
+  "controle-adois:financial-goals-changed";

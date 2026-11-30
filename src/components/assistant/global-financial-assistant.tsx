@@ -1,19 +1,16 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bot,
-  CheckCircle2,
   CircleHelp,
-  Flag,
+  Landmark,
   Loader2,
-  Plus,
   Send,
-  Trash2,
   X,
 } from "lucide-react";
-import { CurrencyInput } from "@/components/ui/currency-input";
 import { useFinance } from "@/hooks/use-finance";
 import {
   ASSISTANT_QUESTION_GROUPS,
@@ -21,16 +18,19 @@ import {
   buildProactiveMessages,
   answerWithoutAI,
 } from "@/lib/assistant/engine";
-import { FinancialGoal } from "@/lib/assistant/types";
-import {
-  deleteFinancialGoal,
-  getFinancialGoals,
-  saveFinancialGoal,
-} from "@/actions/goal-actions";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { getLocalDateKey } from "@/lib/finance/date";
-import { calculateGoalContributionPlan } from "@/lib/finance/goals";
 import { summarizeAccountBalances } from "@/lib/finance/account-balances";
+import {
+  formatFinancialAccountLabel,
+  getFinancialAccountInstitutionLabel,
+  getFinancialAccountOwnerLabel,
+} from "@/lib/finance/account-labels";
+import { useWorkspace } from "@/contexts/workspace-context";
+import { getFinancialGoals } from "@/actions/goal-actions";
+import type { FinancialGoal as GoalRecord } from "@/lib/finance/goal-types";
+import { calculateFinancialGoalProgress } from "@/lib/finance/goals";
+import { getBahiaDateKey } from "@/lib/finance/date";
+import { FINANCIAL_GOALS_CHANGED_EVENT } from "@/lib/finance/events";
 import {
   completeTransactionCommand,
   parseTransactionCommand,
@@ -42,10 +42,12 @@ type ChatMessage = { role: "assistant" | "user"; text: string };
 
 export function GlobalFinancialAssistant() {
   const pathname = usePathname();
+  const { activeWorkspace } = useWorkspace();
   const {
     transactions,
     snapshotTransactions,
     accountBalances,
+    accountBalancesLoading,
     loading,
     dateRange,
     cycleRange,
@@ -54,55 +56,74 @@ export function GlobalFinancialAssistant() {
     loadAllTransactions,
   } = useFinance();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"chat" | "goals">("chat");
   const [assistantPeriod, setAssistantPeriod] = useState<
     "current" | "custom" | "previous" | "all"
   >("current");
   const [customRange, setCustomRange] = useState(dateRange);
-  const [goals, setGoals] = useState<FinancialGoal[]>([]);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      text: "Pergunte sobre suas contas ou registre naturalmente: “gastei 20 reais com lanche hoje” e “recebi 30 reais hoje”. Toque em “Como usar” para ver exemplos.",
+      text: "Pergunte sobre suas contas ou registre naturalmente: “gastei 20 reais com lanche hoje”. Antes de salvar, eu sempre peço para você escolher o banco.",
     },
   ]);
-  const [saving, setSaving] = useState(false);
   const [answering, setAnswering] = useState(false);
   const [pendingTransaction, setPendingTransaction] =
     useState<TransactionCommandDraft | null>(null);
+  const [pendingAccountTransaction, setPendingAccountTransaction] =
+    useState<ParsedTransactionCommand | null>(null);
   const answeringRef = useRef(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [showGoalForm, setShowGoalForm] = useState(false);
-  const [goalForm, setGoalForm] = useState({
-    name: "",
-    targetAmount: "",
-    currentAmount: "",
-    targetDate: "",
-  });
-  const todayKey = getLocalDateKey(new Date());
+  const [goals, setGoals] = useState<GoalRecord[]>([]);
   const activeAccounts = useMemo(
     () => accountBalances.filter((account) => !account.archivedAt),
     [accountBalances],
   );
+  const participants = activeWorkspace?.participants || [];
   const availableBalance = useMemo(
     () => summarizeAccountBalances(activeAccounts).total,
     [activeAccounts],
   );
 
-  async function loadGoals() {
-    try {
-      setGoals((await getFinancialGoals()) as FinancialGoal[]);
-    } catch {
-      setGoals([]);
-    }
-  }
-  useEffect(() => {
-    loadGoals();
-  }, []);
+  const assistantAmountGoals = useMemo(
+    () =>
+      goals
+        .filter(
+          (goal) =>
+            goal.kind === "amount" &&
+            goal.targetAmountCents !== null &&
+            goal.currentAmountCents !== null,
+        )
+        .map((goal) => ({
+          id: goal.id,
+          name: goal.name,
+          targetAmount: (goal.targetAmountCents || 0) / 100,
+          currentAmount: (goal.currentAmountCents || 0) / 100,
+          targetDate: goal.targetDate,
+          createdAt: goal.createdAt,
+        })),
+    [goals],
+  );
+  const goalSummaries = useMemo(
+    () =>
+      goals.map((goal) => {
+        const progress = calculateFinancialGoalProgress(
+          goal,
+          getBahiaDateKey(new Date()),
+        );
+        if (goal.kind === "amount") {
+          return `${goal.name}: ${Math.round(progress.progressPercentage)}% concluída, faltam ${formatCurrency(progress.remainingUnits / 100)}.`;
+        }
+        if (goal.kind === "checklist") {
+          return `${goal.name}: ${progress.completedUnits} de ${progress.targetUnits} etapas concluídas.`;
+        }
+        return `${goal.name}: ${progress.completedUnits} de ${progress.targetUnits} ${goal.unit || "vezes"}.`;
+      }),
+    [goals],
+  );
   const proactive = useMemo(
-    () => buildProactiveMessages(transactions, goals),
-    [transactions, goals],
+    () => buildProactiveMessages(transactions, assistantAmountGoals),
+    [assistantAmountGoals, transactions],
   );
   const merchantQuestions = useMemo(
     () =>
@@ -140,6 +161,25 @@ export function GlobalFinancialAssistant() {
   const currentOpinion = proactive[0];
 
   useEffect(() => {
+    let cancelled = false;
+    async function loadGoals() {
+      if (!activeWorkspace?.id) {
+        if (!cancelled) setGoals([]);
+        return;
+      }
+      const result = await getFinancialGoals(activeWorkspace.id);
+      if (!cancelled) setGoals(result.success ? result.goals : []);
+    }
+    const refresh = () => void loadGoals();
+    void loadGoals();
+    window.addEventListener(FINANCIAL_GOALS_CHANGED_EVENT, refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(FINANCIAL_GOALS_CHANGED_EVENT, refresh);
+    };
+  }, [activeWorkspace?.id]);
+
+  useEffect(() => {
     if (assistantPeriod === "all") {
       void loadAllTransactions();
       return;
@@ -167,7 +207,7 @@ export function GlobalFinancialAssistant() {
 
   function answerQuestion(value: string) {
     const clean = value.trim();
-    if (!clean || answeringRef.current) return;
+    if (!clean || answeringRef.current || pendingAccountTransaction) return;
     answeringRef.current = true;
     setMessages((items) => [...items, { role: "user", text: clean }]);
     setQuestion("");
@@ -185,7 +225,7 @@ export function GlobalFinancialAssistant() {
         return;
       }
       setPendingTransaction(null);
-      void registerTransactionCommand(completed.command);
+      requestAccountSelection(completed.command);
       return;
     }
     const parsed = parseTransactionCommand(clean);
@@ -200,15 +240,16 @@ export function GlobalFinancialAssistant() {
         answeringRef.current = false;
         return;
       }
-      void registerTransactionCommand(parsed.command);
+      requestAccountSelection(parsed.command);
       return;
     }
     window.setTimeout(() => {
-      const answer = answerWithoutAI(clean, transactions, goals, {
+      const answer = answerWithoutAI(clean, transactions, assistantAmountGoals, {
         allTransactions: snapshotTransactions,
         availableBalance: activeAccounts.length
           ? availableBalance
           : undefined,
+        goalSummaries,
         range: assistantRange,
       });
       setMessages((items) => [...items, { role: "assistant", text: answer }]);
@@ -217,10 +258,45 @@ export function GlobalFinancialAssistant() {
     }, 280);
   }
 
-  async function registerTransactionCommand(command: ParsedTransactionCommand) {
+  function requestAccountSelection(command: ParsedTransactionCommand) {
+    setPendingAccountTransaction(command);
+    setMessages((items) => [
+      ...items,
+      {
+        role: "assistant",
+        text: "Antes de salvar, escolha em qual banco ou conta do nosso espaço essa movimentação aconteceu.",
+      },
+    ]);
+    setAnswering(false);
+    answeringRef.current = false;
+  }
+
+  function selectTransactionAccount(accountId: string) {
+    if (!pendingAccountTransaction) return;
+    const command = pendingAccountTransaction;
+    const account = activeAccounts.find((item) => item.id === accountId);
+    const accountLabel = account
+      ? formatFinancialAccountLabel(account, participants)
+      : "Sem conta";
+    setPendingAccountTransaction(null);
+    setMessages((items) => [
+      ...items,
+      { role: "user", text: `Conta: ${accountLabel}` },
+    ]);
+    setAnswering(true);
+    answeringRef.current = true;
+    void registerTransactionCommand(command, accountId, accountLabel);
+  }
+
+  async function registerTransactionCommand(
+    command: ParsedTransactionCommand,
+    accountId: string,
+    accountLabel: string,
+  ) {
     try {
       const result = await addTransaction({
         ...command,
+        accountId,
         barCode: "",
         observation: "",
         isRecurrent: false,
@@ -236,7 +312,7 @@ export function GlobalFinancialAssistant() {
             ? "recebida"
             : "paga";
       const response = result?.success
-        ? `${typeLabel} registrada: ${command.description}, ${formatCurrency(command.amount)}, em ${command.dueDate.split("-").reverse().join("/")} (${statusLabel}).`
+        ? `${typeLabel} registrada: ${command.description}, ${formatCurrency(command.amount)}, em ${command.dueDate.split("-").reverse().join("/")} (${statusLabel}) · ${accountLabel}.`
         : "Não consegui registrar esse lançamento. O banco pode estar temporariamente indisponível; tente novamente depois.";
       setMessages((items) => [...items, { role: "assistant", text: response }]);
     } catch {
@@ -251,53 +327,6 @@ export function GlobalFinancialAssistant() {
       setAnswering(false);
       answeringRef.current = false;
     }
-  }
-
-  async function createGoal(event: FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-    const result = await saveFinancialGoal({
-      ...goalForm,
-      targetAmount: Number(goalForm.targetAmount),
-      currentAmount: Number(goalForm.currentAmount),
-    });
-    setSaving(false);
-    if (!result.success) return alert(result.error);
-    setGoalForm({
-      name: "",
-      targetAmount: "",
-      currentAmount: "",
-      targetDate: "",
-    });
-    setShowGoalForm(false);
-    await loadGoals();
-  }
-
-  async function removeGoal(id: string) {
-    if (!confirm("Excluir esta meta?")) return;
-    await deleteFinancialGoal(id);
-    await loadGoals();
-  }
-
-  async function addGoalContribution(goal: FinancialGoal) {
-    const raw = prompt(`Quanto deseja adicionar à meta “${goal.name}”?`);
-    if (!raw) return;
-    const contribution = Number(raw.replace(",", "."));
-    if (!Number.isFinite(contribution) || contribution <= 0)
-      return alert("Informe um valor válido.");
-    await saveFinancialGoal(
-      {
-        name: goal.name,
-        targetAmount: goal.targetAmount,
-        currentAmount: Math.min(
-          goal.targetAmount,
-          goal.currentAmount + contribution,
-        ),
-        targetDate: goal.targetDate,
-      },
-      goal.id,
-    );
-    await loadGoals();
   }
 
   return (
@@ -365,24 +394,9 @@ export function GlobalFinancialAssistant() {
                   <X size={19} />
                 </button>
               </div>
-              <div className="assistant-tabs mt-4 grid grid-cols-2 rounded-xl border border-[#dfdbe4] bg-[#ebe8ef] p-1">
-                <button
-                  onClick={() => setTab("chat")}
-                  className={`rounded-lg py-2 text-xs font-bold ${tab === "chat" ? "bg-white text-[#292a30] shadow-sm" : "text-[#92949b]"}`}
-                >
-                  Conversa
-                </button>
-                <button
-                  onClick={() => setTab("goals")}
-                  className={`rounded-lg py-2 text-xs font-bold ${tab === "goals" ? "bg-white text-[#292a30] shadow-sm" : "text-[#92949b]"}`}
-                >
-                  Objetivos ({goals.length})
-                </button>
-              </div>
             </header>
 
-            {tab === "chat" ? (
-              <>
+            <>
                 <div className="custom-scrollbar flex-1 space-y-3 overflow-y-auto p-4">
                   <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -448,7 +462,7 @@ export function GlobalFinancialAssistant() {
                             tipo + valor + nome + data + status
                           </span>
                           . Se faltar nome, data ou status, eu pergunto antes de
-                          salvar.
+                          continuar. No fim, você escolhe o banco em uma lista.
                         </p>
                       </div>
                       <HelpSection
@@ -554,7 +568,7 @@ export function GlobalFinancialAssistant() {
                       <button
                         key={item}
                         type="button"
-                        disabled={answering}
+                        disabled={answering || Boolean(pendingAccountTransaction)}
                         onClick={() => answerQuestion(item)}
                         className="shrink-0 rounded-full border border-[#d6d0fa] bg-[#eef3ff] px-3 py-2 text-[11px] font-semibold text-[#5b52db] transition-colors hover:border-[#bdb5f5] hover:bg-[#d9ebe6] disabled:opacity-50"
                       >
@@ -570,6 +584,94 @@ export function GlobalFinancialAssistant() {
                       {message.text}
                     </div>
                   ))}
+                  {pendingAccountTransaction && (
+                    <div className="max-w-[92%] rounded-2xl border border-[#cfd9f3] bg-white p-3.5 shadow-sm">
+                      <div className="flex items-start gap-2.5">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#eaf0ff] text-[#3767e8]">
+                          <Landmark size={17} />
+                        </span>
+                        <div>
+                          <p className="text-sm font-bold text-[#292a30]">
+                            Qual foi o banco?
+                          </p>
+                          <p className="mt-0.5 text-xs leading-5 text-[#71747d]">
+                            Selecione uma conta do nosso espaço para confirmar o lançamento.
+                          </p>
+                        </div>
+                      </div>
+
+                      {accountBalancesLoading ? (
+                        <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#f3f0f6] px-3 py-3 text-xs font-semibold text-[#71747d]">
+                          <Loader2 className="animate-spin" size={15} /> Carregando bancos…
+                        </div>
+                      ) : activeAccounts.length ? (
+                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                          {activeAccounts.map((account) => {
+                            const bankName =
+                              getFinancialAccountInstitutionLabel(account);
+                            const ownerName = getFinancialAccountOwnerLabel(
+                              account,
+                              participants,
+                            );
+                            return (
+                              <button
+                                key={account.id}
+                                type="button"
+                                onClick={() => selectTransactionAccount(account.id)}
+                                className="rounded-xl border border-[#d9d5de] bg-[#faf8fc] px-3 py-2.5 text-left transition hover:border-[#9fb3e8] hover:bg-[#eef3ff]"
+                              >
+                                <span className="block truncate text-sm font-bold text-[#292a30]">
+                                  {bankName}
+                                </span>
+                                <span className="mt-0.5 block text-[11px] text-[#777a83]">
+                                  {ownerName}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="mt-3 rounded-xl bg-[#fff8e9] p-3">
+                          <p className="text-xs leading-5 text-[#765c31]">
+                            Nenhuma conta foi cadastrada neste espaço.
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <Link
+                              href="/dashboard/accounts"
+                              onClick={() => setOpen(false)}
+                              className="rounded-lg bg-[#3767e8] px-3 py-2 text-xs font-bold text-[#ffffff]"
+                            >
+                              Cadastrar conta
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => selectTransactionAccount("")}
+                              className="rounded-lg border border-[#d9d5de] bg-white px-3 py-2 text-xs font-bold text-[#5e6068]"
+                            >
+                              Registrar sem conta
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingAccountTransaction(null);
+                          answeringRef.current = false;
+                          setMessages((items) => [
+                            ...items,
+                            {
+                              role: "assistant",
+                              text: "Lançamento cancelado. Nada foi salvo.",
+                            },
+                          ]);
+                        }}
+                        className="mt-3 text-xs font-semibold text-[#777a83] hover:text-[#292a30]"
+                      >
+                        Cancelar lançamento
+                      </button>
+                    </div>
+                  )}
                   {answering && (
                     <div className="flex max-w-[88%] items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm text-slate-400">
                       <Loader2 className="animate-spin" size={15} /> Conferindo
@@ -582,14 +684,18 @@ export function GlobalFinancialAssistant() {
                   className="assistant-composer flex shrink-0 gap-2 border-t border-[#dcd7e1] bg-[#faf8fc] p-4"
                 >
                   <input
-                    disabled={answering}
+                    disabled={answering || Boolean(pendingAccountTransaction)}
                     value={question}
                     onChange={(event) => setQuestion(event.target.value)}
                     placeholder="Ex.: gastei 20 reais com lanche hoje"
                     className="h-12 min-w-0 flex-1 rounded-xl border border-[#dedce1] bg-white px-4 text-sm text-[#292a30] outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/10 disabled:opacity-60"
                   />
                   <button
-                    disabled={answering || !question.trim()}
+                    disabled={
+                      answering ||
+                      Boolean(pendingAccountTransaction) ||
+                      !question.trim()
+                    }
                     className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#3767e8] text-[#fff] disabled:bg-[#d7e2ff] disabled:text-[#756ce0] disabled:opacity-100"
                   >
                     {answering ? (
@@ -600,178 +706,6 @@ export function GlobalFinancialAssistant() {
                   </button>
                 </form>
               </>
-            ) : (
-              <div className="custom-scrollbar flex-1 overflow-y-auto p-4">
-                <button
-                  onClick={() => setShowGoalForm((value) => !value)}
-                  className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white"
-                >
-                  <Plus size={17} /> Novo objetivo
-                </button>
-                {showGoalForm && (
-                  <form
-                    onSubmit={createGoal}
-                    className="mb-4 space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4"
-                  >
-                    <label className="block">
-                      <span className="mb-1 block text-[11px] font-bold text-slate-300">
-                        Nome do objetivo
-                      </span>
-                      <input
-                        required
-                        placeholder="Ex.: Meu carro"
-                        value={goalForm.name}
-                        onChange={(e) =>
-                          setGoalForm({ ...goalForm, name: e.target.value })
-                        }
-                        className="h-11 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white"
-                      />
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label>
-                        <span className="mb-1 block text-[11px] font-bold text-slate-300">
-                          Quanto custa?
-                        </span>
-                        <CurrencyInput
-                          required
-                          placeholder="Ex.: 10.000"
-                          value={goalForm.targetAmount}
-                          onValueChange={(targetAmount) =>
-                            setGoalForm({
-                              ...goalForm,
-                              targetAmount,
-                            })
-                          }
-                          className="h-11 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white"
-                        />
-                      </label>
-                      <label>
-                        <span className="mb-1 block text-[11px] font-bold text-slate-300">
-                          Quanto já guardou?
-                        </span>
-                        <CurrencyInput
-                          placeholder="Deixe vazio se for R$ 0"
-                          value={goalForm.currentAmount}
-                          onValueChange={(currentAmount) =>
-                            setGoalForm({
-                              ...goalForm,
-                              currentAmount,
-                            })
-                          }
-                          className="h-11 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white"
-                        />
-                      </label>
-                    </div>
-                    <p className="text-[10px] leading-4 text-slate-500">
-                      O valor já guardado é o dinheiro que você possui hoje
-                      reservado especificamente para este objetivo.
-                    </p>
-                    <label className="block">
-                      <span className="mb-1 block text-[11px] font-bold text-slate-300">
-                        Quero alcançar até
-                      </span>
-                      <input
-                        required
-                        type="date"
-                        value={goalForm.targetDate}
-                        onChange={(e) =>
-                          setGoalForm({
-                            ...goalForm,
-                            targetDate: e.target.value,
-                          })
-                        }
-                        className="h-11 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white"
-                      />
-                    </label>
-                    <button
-                      disabled={saving}
-                      className="h-11 w-full rounded-xl bg-emerald-500 font-bold text-slate-950"
-                    >
-                      {saving ? (
-                        <Loader2 className="mx-auto animate-spin" size={18} />
-                      ) : (
-                        "Criar objetivo"
-                      )}
-                    </button>
-                  </form>
-                )}
-                <div className="space-y-3">
-                  {goals.map((goal) => {
-                    const progress = Math.min(
-                      100,
-                      (goal.currentAmount / goal.targetAmount) * 100,
-                    );
-                    const contributionPlan = calculateGoalContributionPlan(
-                      goal,
-                      todayKey,
-                    );
-                    return (
-                      <div
-                        key={goal.id}
-                        className="rounded-2xl border border-white/10 bg-white/[0.035] p-4"
-                      >
-                        <div className="flex items-start gap-3">
-                          <Flag className="mt-0.5 text-blue-400" size={18} />
-                          <div className="min-w-0 flex-1">
-                            <p className="font-bold text-white">{goal.name}</p>
-                            <p className="mt-1 text-xs text-slate-400">
-                              {formatCurrency(goal.currentAmount)} de{" "}
-                              {formatCurrency(goal.targetAmount)}
-                            </p>
-                          </div>
-                          <button
-                            onClick={() => removeGoal(goal.id)}
-                            className="text-slate-600 hover:text-red-400"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400"
-                            style={{ width: `${progress}%` }}
-                          />
-                        </div>
-                        <div className="mt-2 flex items-center justify-between">
-                          <p className="flex items-center gap-1 text-[11px] text-slate-500">
-                            {progress >= 100 && (
-                              <CheckCircle2
-                                className="text-emerald-400"
-                                size={12}
-                              />
-                            )}
-                            {progress.toFixed(0)}% · até{" "}
-                            {goal.targetDate.split("-").reverse().join("/")}
-                          </p>
-                          {progress < 100 && (
-                            <button
-                              onClick={() => addGoalContribution(goal)}
-                              className="text-[11px] font-bold text-emerald-300 hover:text-emerald-200"
-                            >
-                              + Registrar aporte
-                            </button>
-                          )}
-                        </div>
-                        <p className="mt-2 rounded-xl bg-[#eef3ff] px-3 py-2 text-[11px] font-semibold text-[#5148ce]">
-                          {contributionPlan.status === "completed"
-                            ? "Objetivo alcançado."
-                            : contributionPlan.status === "overdue"
-                              ? `Prazo vencido · faltam ${formatCurrency(contributionPlan.remainingAmount)}`
-                              : contributionPlan.monthsRemaining === 1
-                                ? `Para chegar lá: guarde ${formatCurrency(contributionPlan.monthlyAmount)} neste mês.`
-                                : `Para chegar lá: guarde ${formatCurrency(contributionPlan.monthlyAmount)} por mês durante ${contributionPlan.monthsRemaining} meses.`}
-                        </p>
-                      </div>
-                    );
-                  })}
-                  {!goals.length && (
-                    <p className="py-10 text-center text-sm text-slate-500">
-                      Crie uma meta e eu calculo quanto guardar por mês.
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
         </aside>
       )}
