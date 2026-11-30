@@ -10,6 +10,7 @@ import {
   TransferFormValues,
 } from "@/lib/finance/account-types";
 import { projectTransferBalances } from "@/lib/finance/account-balances";
+import { formatFinancialAccountResolvedLabel } from "@/lib/finance/account-labels";
 import { getLocalDateKey } from "@/lib/finance/date";
 import { formatCurrency } from "@/lib/utils";
 
@@ -160,9 +161,11 @@ export function TransferFormPanel({
                 : "bg-[#f3f8f6] text-[#38705f]"
             }`}
           >
-            {source.name} ficará com{" "}
+            {getTransferAccountLabel(source)} ficará com{" "}
             <strong>{displayValue(projectedBalances.sourceBalance)}</strong>
-            {destination && <> · {destination.name} receberá o valor integral</>}
+            {destination && (
+              <> · {getTransferAccountLabel(destination)} receberá o valor integral</>
+            )}
           </div>
         )}
 
@@ -220,10 +223,15 @@ function AccountSelect({
           .filter((account) => account.id !== excludedId)
           .map((account) => (
             <option key={account.id} value={account.id}>
-              {account.name} · {hideValues ? "••••••" : formatCurrency(account.currentBalance)}
+              {getTransferAccountLabel(account)} ·{" "}
+              {hideValues ? "••••••" : formatCurrency(account.currentBalance)}
             </option>
           ))}
       </select>
     </label>
   );
+}
+
+function getTransferAccountLabel(account: FinancialAccount) {
+  return formatFinancialAccountResolvedLabel(account, account.name.trim());
 }

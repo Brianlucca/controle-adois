@@ -33,7 +33,10 @@ import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import { usePreferences } from "@/contexts/preferences-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { summarizeAccountBalances } from "@/lib/finance/account-balances";
-import { getFinancialAccountOwnerLabel } from "@/lib/finance/account-labels";
+import {
+  formatFinancialAccountResolvedLabel,
+  getFinancialAccountOwnerLabel,
+} from "@/lib/finance/account-labels";
 import {
   ACCOUNT_BALANCES_CHANGED_EVENT,
   ACCOUNT_BALANCES_REPAIRED_EVENT,
@@ -412,6 +415,15 @@ export default function AccountsPage() {
               const destination = displayAccounts.find(
                 (account) => account.id === transfer.destinationAccountId,
               );
+              const sourceLabel = source
+                ? formatFinancialAccountResolvedLabel(source, source.name)
+                : "Conta arquivada";
+              const destinationLabel = destination
+                ? formatFinancialAccountResolvedLabel(
+                    destination,
+                    destination.name,
+                  )
+                : "Conta arquivada";
               return (
                 <div key={transfer.id} className="flex items-center gap-3 py-4">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eef3ff] text-[#3767e8]">
@@ -419,9 +431,13 @@ export default function AccountsPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex min-w-0 items-center gap-1.5 truncate text-sm font-bold">
-                      <span className="truncate">{source?.name || "Conta arquivada"}</span>
+                      <span className="truncate" title={sourceLabel}>
+                        {sourceLabel}
+                      </span>
                       <ArrowRight size={13} className="shrink-0 text-[#a2a3aa]" />
-                      <span className="truncate">{destination?.name || "Conta arquivada"}</span>
+                      <span className="truncate" title={destinationLabel}>
+                        {destinationLabel}
+                      </span>
                     </p>
                     <p className="mt-1 truncate text-xs text-[#8b8d95]">
                       {formatDate(transfer.date)} · {transfer.description} · {transfer.responsibleName}

@@ -1,4 +1,14 @@
-import { Dispatch, FormEvent, SetStateAction, useRef } from "react";
+import {
+  Dispatch,
+  FormEvent,
+  SetStateAction,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Check,
@@ -676,51 +686,160 @@ function AccountPicker({
   loading: boolean;
   onSelect: (accountId: string) => void;
 }) {
-  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+    maxHeight: number;
+  }>();
   const selectedAccount = accounts.find(
     (account) => account.id === selectedAccountId,
   );
+
+  const updateMenuPosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 12;
+    const gap = 6;
+    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportPadding;
+    const openAbove = spaceBelow < 240 && spaceAbove > spaceBelow;
+    const availableHeight = (openAbove ? spaceAbove : spaceBelow) - gap;
+    const width = Math.min(
+      Math.max(rect.width, 280),
+      window.innerWidth - viewportPadding * 2,
+    );
+    const left = Math.min(
+      Math.max(viewportPadding, rect.left),
+      window.innerWidth - width - viewportPadding,
+    );
+
+    setMenuPosition({
+      left,
+      width,
+      maxHeight: Math.max(96, Math.min(320, availableHeight)),
+      ...(openAbove
+        ? { bottom: window.innerHeight - rect.top + gap }
+        : { top: rect.bottom + gap }),
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updateMenuPosition();
+  }, [open, updateMenuPosition]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [open, updateMenuPosition]);
+
   const select = (accountId: string) => {
     onSelect(accountId);
-    detailsRef.current?.removeAttribute("open");
+    setOpen(false);
+    triggerRef.current?.focus();
   };
 
   return (
     <div className="space-y-1.5">
-      <span className="block text-xs font-semibold text-[#5e6c80]">Conta</span>
-      <details ref={detailsRef} className="group relative">
-        <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[#d9e0ea] bg-white px-3 text-sm text-[#0f1f36] outline-none transition hover:border-[#b8c6d8] focus-visible:border-[#3767e8] focus-visible:ring-2 focus-visible:ring-[#3767e8]/15 [&::-webkit-details-marker]:hidden">
-          {loading ? (
-            <span className="truncate text-[#718096]">Carregando contas…</span>
-          ) : selectedAccount ? (
-            <>
-              <BankBrandIcon
-                institutionName={selectedAccount.institutionName}
-                type={selectedAccount.type}
-                className="h-7 w-7 rounded-lg"
-              />
-              <span className="min-w-0 flex-1 truncate font-semibold">
-                {formatFinancialAccountLabel(selectedAccount, participants)}
+      <label
+        id="transaction-account-picker-label"
+        className="block text-xs font-semibold text-[#5e6c80]"
+      >
+        Conta
+      </label>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-labelledby="transaction-account-picker-label"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={loading}
+        onClick={() => setOpen((current) => !current)}
+        className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-[#d9e0ea] bg-white px-3 text-left text-sm text-[#0f1f36] outline-none transition hover:border-[#b8c6d8] focus-visible:border-[#3767e8] focus-visible:ring-2 focus-visible:ring-[#3767e8]/15 disabled:cursor-wait"
+      >
+        {loading ? (
+          <span className="truncate text-[#718096]">Carregando contas…</span>
+        ) : selectedAccount ? (
+          <>
+            <BankBrandIcon
+              institutionName={selectedAccount.institutionName}
+              type={selectedAccount.type}
+              className="h-8 w-8 rounded-lg"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold text-[#132743]">
+                {getFinancialAccountInstitutionLabel(selectedAccount)}
               </span>
-            </>
-          ) : (
-            <>
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#f1f4f8] text-[#718096]">
-                <Landmark size={14} />
+              <span className="block truncate text-[11px] text-[#718096]">
+                {getFinancialAccountOwnerLabel(selectedAccount, participants)}
               </span>
-              <span className="min-w-0 flex-1 truncate">Sem conta</span>
-            </>
-          )}
-          <ChevronDown
-            size={16}
-            className="ml-auto shrink-0 text-[#718096] transition-transform group-open:rotate-180"
-          />
-        </summary>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f1f4f8] text-[#718096]">
+              <Landmark size={14} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">Sem conta</span>
+              <span className="block truncate text-[11px] text-[#718096]">
+                Não altera saldo bancário
+              </span>
+            </span>
+          </>
+        )}
+        <ChevronDown
+          size={16}
+          className={`ml-auto shrink-0 text-[#718096] transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </button>
 
-        {!loading && (
-          <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-64 space-y-1 overflow-y-auto rounded-xl border border-[#d9e0ea] bg-white p-1.5 shadow-[0_18px_45px_-22px_rgba(15,31,54,.38)]">
+      {open && !loading && menuPosition && typeof document !== "undefined"
+        ? createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            aria-labelledby="transaction-account-picker-label"
+            style={menuPosition}
+            className="fixed z-[120] space-y-1 overflow-y-auto overscroll-contain rounded-xl border border-[#d9e0ea] bg-white p-1.5 shadow-[0_22px_60px_-20px_rgba(15,31,54,.48)]"
+          >
             <button
               type="button"
+              role="option"
+              aria-selected={!selectedAccountId}
               onClick={() => select("")}
               className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-[#f4f7fb]"
             >
@@ -738,6 +857,8 @@ function AccountPicker({
               <button
                 key={account.id}
                 type="button"
+                role="option"
+                aria-selected={selectedAccountId === account.id}
                 onClick={() => select(account.id)}
                 className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-[#eef3ff]"
               >
@@ -759,9 +880,10 @@ function AccountPicker({
                 )}
               </button>
             ))}
-          </div>
-        )}
-      </details>
+          </div>,
+          document.body,
+        )
+        : null}
     </div>
   );
 }
