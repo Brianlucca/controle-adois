@@ -17,7 +17,14 @@ import type {
   DashboardChartPoint,
 } from "@/lib/finance/dashboard";
 
-const categoryColors = ["#2f66e8", "#11a683", "#f59e5b", "#7859d6", "#e05d63"];
+const categoryColors = [
+  "#2f66e8",
+  "#11a683",
+  "#f59e5b",
+  "#7859d6",
+  "#e05d63",
+  "#7b8798",
+];
 
 type FinancialChartsProps = {
   cashFlow: DashboardChartPoint[];
@@ -117,7 +124,7 @@ export function FinancialCharts({
           </div>
         </div>
         {categories.length ? (
-          <div className="grid flex-1 content-center gap-4 p-5 sm:grid-cols-[170px_1fr] sm:items-center xl:grid-cols-1 2xl:grid-cols-[170px_1fr]">
+          <div className="grid min-w-0 flex-1 content-center gap-4 p-5 sm:grid-cols-[minmax(140px,170px)_minmax(0,1fr)] sm:items-center xl:grid-cols-1">
             <div className="dashboard-donut relative mx-auto h-[170px] w-[170px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -149,14 +156,14 @@ export function FinancialCharts({
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
                 <div>
-                  <span className="block text-[11px] font-semibold text-[#748096]">Top 5</span>
+                  <span className="block text-[11px] font-semibold text-[#748096]">Total</span>
                   <strong className="mt-0.5 block text-sm text-[#102540]">
                     {displayValue(expenseTotal)}
                   </strong>
                 </div>
               </div>
             </div>
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               {categories.map((category, index) => (
                 <div key={category.name} className="flex min-w-0 items-center gap-2.5">
                   <span

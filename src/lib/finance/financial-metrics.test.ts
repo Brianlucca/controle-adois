@@ -50,7 +50,7 @@ describe("shared financial metrics", () => {
       { name: "Transporte", value: 600 },
       { name: "Saúde", value: 500 },
       { name: "Lazer", value: 400 },
-      { name: "Outras", value: 500 },
+      { name: "Demais categorias", value: 500 },
     ]);
   });
 });
