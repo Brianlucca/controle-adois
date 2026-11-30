@@ -147,9 +147,9 @@ export default function ReportsPage() {
       calculateSpendingGoal(
         snapshotTransactions,
         activeWorkspace?.budgetLimit || 0,
-        cycleRange,
+        dateRange,
       ),
-    [activeWorkspace?.budgetLimit, cycleRange, snapshotTransactions],
+    [activeWorkspace?.budgetLimit, dateRange, snapshotTransactions],
   );
   const {
     totalIncome,
