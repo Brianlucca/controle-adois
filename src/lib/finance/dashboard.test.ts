@@ -104,6 +104,44 @@ describe("financial position", () => {
     expect(result.projectedBalance).toBe(1_750);
   });
 
+  it("keeps future cycle commitments isolated while carrying its opening forecast", () => {
+    const snapshot = [
+      transaction("older-overdue", 700, "expense", "pending", "2026-11-12"),
+      transaction("previous-income", 1_000, "income", "pending", "2026-12-05"),
+      transaction("previous-bill", 5_000, "expense", "pending", "2026-12-12"),
+      transaction("selected-income", 200, "income", "pending", "2027-01-05"),
+      transaction("selected-bill", 431.68, "expense", "pending", "2026-12-20"),
+      transaction("later-bill", 900, "expense", "pending", "2027-01-13"),
+    ];
+    const selectedPeriod = snapshot.filter(
+      (item) => item.dueDate >= "2026-12-13" && item.dueDate <= "2027-01-12",
+    );
+
+    const result = calculateDashboardData(
+      selectedPeriod,
+      3_000,
+      "2026-11-30",
+      snapshot,
+      "2027-01-12",
+      1_017.25,
+      "2026-12-13",
+      "2026-11-13",
+    );
+
+    expect(result.balance).toBe(1_017.25);
+    expect(result.openingProjectedBalance).toBeCloseTo(-2_982.75);
+    expect(result.pendingIncome).toBe(200);
+    expect(result.pendingExpense).toBe(431.68);
+    expect(result.projectedBalance).toBeCloseTo(-3_214.43);
+    expect(result.recentTransactions.map((item) => item.id)).toEqual([
+      "selected-income",
+      "selected-bill",
+    ]);
+    expect(result.upcomingBills.map((item) => item.id)).toEqual([
+      "selected-bill",
+    ]);
+  });
+
   it("counts a future bill immediately when it is marked as paid", () => {
     const income = transaction("income", 500, "income", "paid", "2026-08-25", {
       paidAt: "2026-08-20T12:00:00.000Z",

@@ -90,6 +90,34 @@ describe("deterministic assistant", () => {
     expect(answer).toContain("R$ 1.650,00");
   });
 
+  it("separates a future period forecast from its carried opening balance", () => {
+    const items = [
+      transaction("Older overdue", 700, "expense", "pending", "2026-08-04"),
+      transaction("Previous income", 1_000, "income", "pending", "2026-08-25"),
+      transaction("Previous bill", 500, "expense", "pending", "2026-09-04"),
+      transaction("Selected income", 300, "income", "pending", "2026-09-20"),
+      transaction("Selected bill", 200, "expense", "pending", "2026-09-25"),
+    ];
+    const answer = answerWithoutAI(
+      "Vai sobrar quanto no fim do ciclo?",
+      [],
+      [],
+      {
+        allTransactions: items,
+        availableBalance: 2_000,
+        range: { from: "2026-09-05", to: "2026-10-04" },
+        currentCycleStartKey: "2026-08-05",
+      },
+    );
+
+    expect(answer).toContain("saldo inicial previsto");
+    expect(answer).toContain("R$ 2.500,00");
+    expect(answer).toContain("R$ 300,00 a receber");
+    expect(answer).toContain("R$ 200,00 a pagar");
+    expect(answer).toContain("R$ 2.600,00");
+    expect(answer).not.toContain("R$ 700,00");
+  });
+
   it("does not expose pending income outside the selected period", () => {
     const oldPending = transaction("Cliente antigo", 650, "income", "pending", "2026-07-15");
     const answer = answerWithoutAI("Quanto ainda tenho a receber?", [], [], {

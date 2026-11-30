@@ -57,6 +57,7 @@ export default function DashboardPage() {
     [activeAccounts],
   );
   const hasAccounts = activeAccounts.length > 0;
+  const isFuturePeriod = dateRange.from > todayKey;
   const data = useMemo(
     () =>
       calculateDashboardData(
@@ -66,9 +67,13 @@ export default function DashboardPage() {
         snapshotTransactions,
         dateRange.to,
         hasAccounts ? currentAccountBalance : undefined,
+        dateRange.from,
+        cycleRange.from,
       ),
     [
       activeWorkspace?.budgetLimit,
+      cycleRange.from,
+      dateRange.from,
       dateRange.to,
       currentAccountBalance,
       hasAccounts,
@@ -196,12 +201,22 @@ export default function DashboardPage() {
                 <Clock3 size={19} />
               </span>
             </div>
+            {isFuturePeriod && (
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#294767]/80 px-3 py-2.5 text-xs text-[#d3ddeb]">
+                <span>Saldo inicial previsto</span>
+                <strong className={data.openingProjectedBalance < 0 ? "text-[#ffaaa6]" : "text-white"}>
+                  {displayValue(data.openingProjectedBalance)}
+                </strong>
+              </div>
+            )}
             <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#345071] pt-4">
               <ProjectionValue label="A receber" value={displayValue(data.pendingIncome)} tone="positive" />
               <ProjectionValue label="A pagar" value={displayValue(data.pendingExpense)} tone="negative" />
             </div>
             <p className="mt-4 text-xs leading-5 text-[#b8c8dc]">
-              Saldo atual + valores a receber − contas a pagar até {formatDate(dateRange.to)}.
+              {isFuturePeriod
+                ? `Saldo inicial previsto + entradas − contas do período até ${formatDate(dateRange.to)}.`
+                : `Saldo atual + valores a receber − contas a pagar até ${formatDate(dateRange.to)}.`}
             </p>
           </div>
         </div>

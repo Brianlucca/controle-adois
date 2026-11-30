@@ -9,6 +9,9 @@ import { DateRangeFilter } from "@/components/date-range-filter";
 import { formatCurrency } from "@/lib/utils";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { calculateSpendingGoal } from "@/lib/finance/spending-goal";
+import { summarizeAccountBalances } from "@/lib/finance/account-balances";
+import { calculatePeriodFinancialPosition } from "@/lib/finance/financial-position";
+import { getLocalDateKey } from "@/lib/finance/date";
 import {
   calculateReportsData,
   exportTransactionsReport,
@@ -124,6 +127,8 @@ export default function ReportsPage() {
   const {
     transactions,
     snapshotTransactions,
+    accountBalances,
+    accountBalancesLoading,
     dateRange,
     setDateRange,
     loading,
@@ -133,23 +138,51 @@ export default function ReportsPage() {
     saveFinancialCycle,
   } = useFinance();
   const { activeWorkspace } = useWorkspace();
+  const todayKey = getLocalDateKey(new Date());
+  const activeAccounts = useMemo(
+    () => accountBalances.filter((account) => !account.archivedAt),
+    [accountBalances],
+  );
+  const currentAccountBalance = useMemo(
+    () => summarizeAccountBalances(activeAccounts).total,
+    [activeAccounts],
+  );
 
   const handleExportExcel = async () => {
     await exportTransactionsReport(transactions, dateRange);
   };
 
   const reportData = useMemo(
-    () => calculateReportsData(transactions),
-    [transactions],
+    () => calculateReportsData(transactions, todayKey),
+    [todayKey, transactions],
+  );
+  const financialPosition = useMemo(
+    () =>
+      calculatePeriodFinancialPosition(snapshotTransactions, {
+        todayKey,
+        period: dateRange,
+        currentCycleStartKey: cycleRange.from,
+        currentAccountBalance: activeAccounts.length
+          ? currentAccountBalance
+          : undefined,
+      }),
+    [
+      activeAccounts.length,
+      currentAccountBalance,
+      cycleRange.from,
+      dateRange,
+      snapshotTransactions,
+      todayKey,
+    ],
   );
   const spendingGoal = useMemo(
     () =>
       calculateSpendingGoal(
         snapshotTransactions,
         activeWorkspace?.budgetLimit || 0,
-        cycleRange,
+        dateRange,
       ),
-    [activeWorkspace?.budgetLimit, cycleRange, snapshotTransactions],
+    [activeWorkspace?.budgetLimit, dateRange, snapshotTransactions],
   );
   const {
     totalIncome,
@@ -157,15 +190,26 @@ export default function ReportsPage() {
     netInvested,
     balance,
     savingsRate,
-    expensesByCategory,
+    categoryChartData,
     cumulativeData,
     topExpenses,
     pendingBills,
   } = reportData;
+  const isPastPeriod = dateRange.to < todayKey;
+  const isFuturePeriod = dateRange.from > todayKey;
+  const highlightedBalance = isPastPeriod
+    ? balance
+    : financialPosition.projectedBalance;
+  const plannedIncome = totalIncome + financialPosition.scheduledIncome;
+  const plannedExpense = totalExpense + financialPosition.scheduledExpense;
+  const categoryChartTotal = categoryChartData.reduce(
+    (total, category) => total + category.value,
+    0,
+  );
   const showAccumulatedBalance = evolutionChartView !== "flow";
   const showCashFlow = evolutionChartView !== "balance";
 
-  if (loading) return null;
+  if (loading || accountBalancesLoading) return null;
 
   return (
     <div className="mx-auto max-w-[1460px] space-y-5 pb-24 animate-in fade-in duration-700 lg:pb-16">
@@ -234,26 +278,35 @@ export default function ReportsPage() {
         <Card className="group border-[#dfe5ee] bg-white shadow-[0_8px_22px_rgba(16,37,64,0.035)] transition-all hover:-translate-y-0.5 hover:border-[#cbd7e6]">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-[#65738a]">
-              Resultado do período
+              {isPastPeriod ? "Resultado confirmado" : "Saldo previsto no fim"}
               <Wallet
                 size={16}
-                className="text-emerald-500 group-hover:scale-110 transition-transform"
+                className="text-[#2f66e8] transition-transform group-hover:scale-110"
               />
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div
               className={`text-3xl font-bold ${
-                balance >= 0 ? "text-[#102540]" : "text-[#c94f44]"
+                highlightedBalance >= 0 ? "text-[#102540]" : "text-[#c94f44]"
               }`}
             >
-              {formatCurrency(balance)}
+              {formatCurrency(highlightedBalance)}
             </div>
-            <div className="flex items-center gap-2 mt-2">
-              <span className="rounded-full border border-[#b8e5d9] bg-[#e7f7f2] px-2 py-1 text-xs font-bold text-[#0b8d70]">
-                {savingsRate.toFixed(0)}% de margem
-              </span>
-            </div>
+            <p className="mt-2 text-xs font-semibold text-[#65738a]">
+              {isPastPeriod
+                ? `${savingsRate.toFixed(0)}% de margem no período`
+                : `${isFuturePeriod ? "Saldo inicial previsto" : "Saldo disponível hoje"}: ${formatCurrency(
+                    isFuturePeriod
+                      ? financialPosition.openingProjectedBalance
+                      : financialPosition.availableBalance,
+                  )}`}
+            </p>
+            {!isPastPeriod && (
+              <p className="mt-1 text-xs text-[#8792a3]">
+                Resultado confirmado no período: {formatCurrency(balance)}
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -287,11 +340,14 @@ export default function ReportsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-[#0b8d70]">
-              {formatCurrency(totalIncome)}
+              {formatCurrency(plannedIncome)}
             </div>
-            <p className="mt-2 text-sm text-[#65738a]">
-              Receitas totais (inclui resgates)
-            </p>
+            <div className="mt-2 space-y-1 text-xs font-semibold text-[#65738a]">
+              <p>{formatCurrency(totalIncome)} recebidas</p>
+              <p className="text-[#0b8d70]">
+                {formatCurrency(financialPosition.scheduledIncome)} a receber
+              </p>
+            </div>
           </CardContent>
         </Card>
 
@@ -307,12 +363,13 @@ export default function ReportsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-[#c94f44]">
-              {formatCurrency(totalExpense)}
+              {formatCurrency(plannedExpense)}
             </div>
-            <div className="flex items-center gap-2 mt-2">
-              <span className="rounded-full border border-[#efc5c1] bg-white px-2 py-1 text-xs font-bold text-[#b94740]">
-                Saídas confirmadas no período
-              </span>
+            <div className="mt-2 space-y-1 text-xs font-semibold text-[#65738a]">
+              <p>{formatCurrency(totalExpense)} pagas</p>
+              <p className="text-[#c94f44]">
+                {formatCurrency(financialPosition.scheduledExpense)} a pagar
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -467,45 +524,75 @@ export default function ReportsPage() {
         <div className="flex flex-col">
           <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-[#dfe5ee] bg-white shadow-[0_10px_26px_rgba(16,37,64,0.04)]">
             <div className="flex items-center justify-between border-b border-[#edf0f5] p-4">
-              <h3 className="flex items-center gap-2 font-extrabold text-[#102540]">
-                <Layers size={17} className="text-[#2f66e8]" /> Gastos por categoria
-              </h3>
+              <div>
+                <h3 className="flex items-center gap-2 font-extrabold text-[#102540]">
+                  <Layers size={17} className="text-[#2f66e8]" /> Saídas por categoria
+                </h3>
+                <p className="mt-1 text-xs text-[#65738a]">
+                  Pagas e pendentes no período, sem investimentos.
+                </p>
+              </div>
             </div>
-            <div className="flex-1 w-full h-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={expensesByCategory}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={70}
-                    paddingAngle={4}
-                    dataKey="value"
-                    stroke="none"
-                  >
-                    {expensesByCategory.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={CHART_COLORS[index % CHART_COLORS.length]}
+            {categoryChartData.length ? (
+              <div className="grid flex-1 gap-4 p-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center lg:grid-cols-1 2xl:grid-cols-[180px_minmax(0,1fr)]">
+                <div className="relative mx-auto h-[180px] w-[180px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={categoryChartData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={54}
+                        outerRadius={80}
+                        paddingAngle={3}
+                        dataKey="value"
+                        stroke="none"
+                      >
+                        {categoryChartData.map((entry, index) => (
+                          <Cell
+                            key={entry.name}
+                            fill={CHART_COLORS[index % CHART_COLORS.length]}
+                          />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip content={<ChartTooltip />} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+                    <div>
+                      <span className="block text-[11px] font-semibold text-[#748096]">
+                        Total previsto
+                      </span>
+                      <strong className="mt-0.5 block text-sm text-[#102540]">
+                        {formatCurrency(categoryChartTotal)}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+                <div className="grid gap-2.5">
+                  {categoryChartData.map((category, index) => (
+                    <div key={category.name} className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
                       />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip content={<ChartTooltip />} />
-                  <Legend
-                    verticalAlign="middle"
-                    align="right"
-                    layout="vertical"
-                    iconType="circle"
-                    wrapperStyle={{
-                      fontSize: "12px",
-                      color: "#65738a",
-                      right: 10,
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
+                      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#526176]">
+                        {category.name}
+                      </span>
+                      <span className="text-xs font-bold text-[#102540]">
+                        {categoryChartTotal > 0
+                          ? `${Math.round((category.value / categoryChartTotal) * 100)}%`
+                          : "0%"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="grid min-h-[260px] place-items-center p-5 text-center text-sm text-[#748096]">
+                Nenhuma saída registrada no período.
+              </div>
+            )}
           </div>
         </div>
       </div>

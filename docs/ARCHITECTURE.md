@@ -270,12 +270,20 @@ do fim do período soma o saldo disponível às entradas ainda pendentes e subtr
 as despesas ainda pendentes, considerando também pendências vencidas e impedindo
 que uma movimentação já confirmada por paidAt seja projetada novamente.
 
-Ao consultar um ciclo futuro em Movimentações, o saldo inicial previsto carrega o
-efeito das pendências desde o início do ciclo atual até a véspera do período
-selecionado. Os cartões “A receber” e “A pagar” continuam restritos ao período
-escolhido, e o saldo final previsto aplica esses compromissos sobre o saldo inicial.
-Assim, a continuidade entre ciclos permanece visível sem reclassificar contas de
-ciclos anteriores como compromissos do ciclo consultado.
+Ao consultar um ciclo futuro nas telas com filtro de período, o saldo inicial
+previsto carrega o efeito das pendências desde o início do ciclo atual até a
+véspera do intervalo selecionado. “A receber”, “A pagar”, gráficos, listas e metas
+de gastos continuam restritos ao período escolhido, e o saldo final previsto
+aplica esses compromissos sobre o saldo inicial. A Visão geral, Movimentações e o
+assistente reutilizam a mesma regra pura, preservando a continuidade entre ciclos
+sem reclassificar contas anteriores como compromissos do ciclo consultado.
+
+Em Relatórios, o destaque financeiro representa o saldo previsto das contas, não
+apenas a diferença entre entradas e saídas confirmadas. O resultado confirmado
+permanece identificado como informação secundária, enquanto entradas e saídas
+mostram separadamente valores realizados e pendentes. A composição por categoria
+inclui despesas pagas e pendentes, exclui investimentos e agrupa categorias menores
+em “Outras” para preservar a leitura em telas grandes e pequenas.
 
 Ao excluir um espaço ou a conta proprietária, o servidor usa exclusão recursiva para
 remover também todas as subcoleções financeiras, de auditoria e de segurança.

@@ -19,6 +19,8 @@ const bankBrands = [
   { match: ["c6", "c6 bank"], label: "C6", background: "#eceff3", color: "#15171b" },
   { match: ["mercado pago"], label: "MP", background: "#e6f5ff", color: "#0784c7" },
   { match: ["picpay"], label: "P", background: "#e5f8ed", color: "#0a8f4c" },
+  { match: ["sicoob"], label: "Sic", background: "#e3f5f2", color: "#087b6c" },
+  { match: ["pluxee", "sodexo"], label: "Plu", background: "#f2eaff", color: "#6727a8" },
 ] as const;
 
 export function BankBrandIcon({ institutionName = "", type = "checking", className }: BankBrandIconProps) {

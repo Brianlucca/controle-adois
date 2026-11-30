@@ -109,7 +109,7 @@ export function FinancialCharts({
         </div>
       </article>
 
-      <article className="app-card overflow-hidden">
+      <article className="app-card flex min-h-[380px] flex-col overflow-hidden">
         <div className="app-card-header">
           <div>
             <h2>Gastos por categoria</h2>
@@ -117,7 +117,7 @@ export function FinancialCharts({
           </div>
         </div>
         {categories.length ? (
-          <div className="grid gap-2 p-5 sm:grid-cols-[170px_1fr] sm:items-center xl:grid-cols-1 2xl:grid-cols-[170px_1fr]">
+          <div className="grid flex-1 content-center gap-4 p-5 sm:grid-cols-[170px_1fr] sm:items-center xl:grid-cols-1 2xl:grid-cols-[170px_1fr]">
             <div className="dashboard-donut relative mx-auto h-[170px] w-[170px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>

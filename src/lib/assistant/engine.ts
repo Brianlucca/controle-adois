@@ -1,6 +1,6 @@
 import { Transaction } from "@/lib/types";
 import { getLocalDateKey } from "@/lib/finance/date";
-import { calculateFinancialPosition } from "@/lib/finance/financial-position";
+import { calculatePeriodFinancialPosition } from "@/lib/finance/financial-position";
 import { FINANCIAL_KNOWLEDGE_BASE } from "./knowledge-base";
 import { AssistantMessage, FinancialGoal } from "./types";
 
@@ -9,6 +9,7 @@ export interface AssistantContext {
   availableBalance?: number;
   goalSummaries?: string[];
   range?: { from: string; to: string };
+  currentCycleStartKey?: string;
 }
 
 export const ASSISTANT_QUICK_QUESTIONS = [
@@ -97,13 +98,19 @@ export function answerWithoutAI(question: string, transactions: Transaction[], g
       : `Você não tem contas pendentes ${period.label.toLowerCase()}.`;
   }
   if (/(vai sobrar|quanto sobra|saldo prev|fim do ciclo|previsao)/.test(text)) {
-    const position = calculateFinancialPosition(
+    const position = calculatePeriodFinancialPosition(
       all,
-      today,
-      range.to,
-      context.availableBalance,
+      {
+        todayKey: today,
+        period: { from: period.from, to: period.to },
+        currentCycleStartKey: context.currentCycleStartKey || range.from,
+        currentAccountBalance: context.availableBalance,
+      },
     );
-    return `Hoje você tem ${money(position.availableBalance)} disponível. Até ${formatDate(range.to)}, há ${money(position.scheduledIncome)} a receber e ${money(position.scheduledExpense)} a pagar. A previsão do ciclo é ${money(position.projectedBalance)}.`;
+    if (period.from > today) {
+      return `O saldo inicial previsto em ${formatDate(period.from)} é ${money(position.openingProjectedBalance)}. Nesse período, há ${money(position.scheduledIncome)} a receber e ${money(position.scheduledExpense)} a pagar. A previsão no fim do período é ${money(position.projectedBalance)}.`;
+    }
+    return `Hoje você tem ${money(position.availableBalance)} disponível. Até ${formatDate(period.to)}, há ${money(position.scheduledIncome)} a receber e ${money(position.scheduledExpense)} a pagar. A previsão no fim do período é ${money(position.projectedBalance)}.`;
   }
   if (/(quanto|total).*(recebi|entrou|entrada|ganhei)|recebi (hoje|ontem)/.test(text)) return `${period.label}, você recebeu ${money(sum(incomes))} em ${incomes.length} entrada(s) confirmada(s).`;
   const purchaseSearch = extractPurchaseSearch(text);
