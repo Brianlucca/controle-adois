@@ -29,9 +29,11 @@ import { BankBrandIcon } from "@/components/accounts/bank-brand-icon";
 import { PersonalPixKeys } from "@/components/accounts/personal-pix-keys";
 import { TransferFormPanel } from "@/components/accounts/transfer-form-panel";
 import { Button } from "@/components/ui/button";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import { usePreferences } from "@/contexts/preferences-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { summarizeAccountBalances } from "@/lib/finance/account-balances";
+import { getFinancialAccountOwnerLabel } from "@/lib/finance/account-labels";
 import {
   ACCOUNT_BALANCES_CHANGED_EVENT,
   ACCOUNT_BALANCES_REPAIRED_EVENT,
@@ -47,6 +49,7 @@ import {
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function AccountsPage() {
+  const { confirm } = useAppFeedback();
   const { activeWorkspace } = useWorkspace();
   const { hideValues } = usePreferences();
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
@@ -97,17 +100,41 @@ export default function AccountsPage() {
     };
   }, [loadOverview]);
 
+  const displayOwnershipOptions = useMemo(() => {
+    const participants = activeWorkspace?.participants || [];
+    if (!participants.length) return ownershipOptions;
+    return participants
+      .map((participant) => ({
+        id: participant.userId,
+        label: participant.displayName,
+        isCurrentUser: participant.isCurrentUser,
+      }))
+      .sort((left, right) => Number(right.isCurrentUser) - Number(left.isCurrentUser))
+      .map(({ id, label }) => ({ id, label }));
+  }, [activeWorkspace?.participants, ownershipOptions]);
+  const displayAccounts = useMemo(
+    () =>
+      accounts.map((account) => ({
+        ...account,
+        name: getAccountTitle(
+          account,
+          displayOwnershipOptions,
+          viewerUserId,
+        ),
+      })),
+    [accounts, displayOwnershipOptions, viewerUserId],
+  );
   const activeAccounts = useMemo(
-    () => accounts.filter((account) => !account.archivedAt),
-    [accounts],
+    () => displayAccounts.filter((account) => !account.archivedAt),
+    [displayAccounts],
   );
   const archivedAccounts = useMemo(
-    () => accounts.filter((account) => account.archivedAt),
-    [accounts],
+    () => displayAccounts.filter((account) => account.archivedAt),
+    [displayAccounts],
   );
   const totals = useMemo(
-    () => summarizeAccountBalances(accounts, viewerUserId),
-    [accounts, viewerUserId],
+    () => summarizeAccountBalances(displayAccounts, viewerUserId),
+    [displayAccounts, viewerUserId],
   );
   const displayValue = (value: number) =>
     hideValues ? "••••••" : formatCurrency(value);
@@ -156,13 +183,13 @@ export default function AccountsPage() {
   }
 
   async function handleArchive(account: FinancialAccount) {
-    if (
-      !window.confirm(
-        `Arquivar “${account.name}”? O histórico e o saldo continuarão preservados.`,
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: "Arquivar esta conta?",
+      description: `A conta “${account.name}” sairá da visão principal, mas o histórico e o saldo continuarão preservados.`,
+      confirmLabel: "Arquivar conta",
+      tone: "warning",
+    });
+    if (!confirmed) return;
     const result = await archiveFinancialAccount(account.id);
     if (!result.success) {
       setError(
@@ -189,7 +216,13 @@ export default function AccountsPage() {
   }
 
   async function handleDelete(account: FinancialAccount) {
-    if (!window.confirm(`Excluir definitivamente “${account.name}”? Contas com movimentações ou transferências não podem ser excluídas.`)) return;
+    const confirmed = await confirm({
+      title: "Excluir conta definitivamente?",
+      description: `“${account.name}” será excluída. Contas com movimentações ou transferências continuam protegidas e não podem ser apagadas.`,
+      confirmLabel: "Excluir conta",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     const result = await deleteFinancialAccount(account.id);
     if (!result.success) {
       setError(
@@ -204,7 +237,14 @@ export default function AccountsPage() {
   }
 
   async function handleReverse(transfer: AccountTransfer) {
-    if (!window.confirm("Estornar esta transferência nas duas contas?")) return;
+    const confirmed = await confirm({
+      title: "Estornar transferência?",
+      description:
+        "O estorno será aplicado nas duas contas para manter os saldos e o histórico consistentes.",
+      confirmLabel: "Estornar",
+      tone: "warning",
+    });
+    if (!confirmed) return;
     const result = await reverseAccountTransfer(transfer.id);
     if (!result.success) {
       setError(
@@ -250,7 +290,7 @@ export default function AccountsPage() {
       {panel === "account" && (
         <AccountFormPanel
           key={editingAccount?.id || "new-account"}
-          ownershipOptions={ownershipOptions}
+          ownershipOptions={displayOwnershipOptions}
           viewerUserId={viewerUserId}
           initialValues={
             editingAccount
@@ -321,7 +361,12 @@ export default function AccountsPage() {
                 displayValue={displayValue}
                 ownershipLabel={getAccountOwnerLabel(
                   account,
-                  ownershipOptions,
+                  displayOwnershipOptions,
+                  viewerUserId,
+                )}
+                accountTitle={getAccountTitle(
+                  account,
+                  displayOwnershipOptions,
                   viewerUserId,
                 )}
                 onEdit={() => openEditAccountPanel(account)}
@@ -350,7 +395,7 @@ export default function AccountsPage() {
       </section>
 
       {!loading && loadedWorkspaceId === activeWorkspace?.id && (
-        <PersonalPixKeys accounts={accounts} />
+        <PersonalPixKeys accounts={displayAccounts} />
       )}
 
       <section className="app-card overflow-hidden">
@@ -363,8 +408,8 @@ export default function AccountsPage() {
         <div className="divide-y divide-[#efedf0] px-4">
           {transfers.length ? (
             transfers.slice(0, 12).map((transfer) => {
-              const source = accounts.find((account) => account.id === transfer.sourceAccountId);
-              const destination = accounts.find(
+              const source = displayAccounts.find((account) => account.id === transfer.sourceAccountId);
+              const destination = displayAccounts.find(
                 (account) => account.id === transfer.destinationAccountId,
               );
               return (
@@ -420,7 +465,12 @@ export default function AccountsPage() {
                 displayValue={displayValue}
                 ownershipLabel={getAccountOwnerLabel(
                   account,
-                  ownershipOptions,
+                  displayOwnershipOptions,
+                  viewerUserId,
+                )}
+                accountTitle={getAccountTitle(
+                  account,
+                  displayOwnershipOptions,
                   viewerUserId,
                 )}
                 onUnarchive={() => handleUnarchive(account)}
@@ -477,6 +527,7 @@ function Summary({
 
 function AccountCard({
   account,
+  accountTitle,
   displayValue,
   ownershipLabel,
   onEdit,
@@ -485,6 +536,7 @@ function AccountCard({
   onDelete,
 }: {
   account: FinancialAccount;
+  accountTitle: string;
   displayValue: (value: number) => string;
   ownershipLabel: string;
   onEdit?: () => void;
@@ -501,7 +553,7 @@ function AccountCard({
           className="h-11 w-11"
         />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-extrabold">{account.name}</h3>
+          <h3 className="truncate text-sm font-extrabold">{accountTitle}</h3>
           <p className="mt-1 truncate text-xs text-[#8b8d95]">
             {account.institutionName || ACCOUNT_TYPE_LABELS[account.type]}
           </p>
@@ -511,7 +563,7 @@ function AccountCard({
             {onEdit && (
               <button
                 type="button"
-                aria-label={`Editar ${account.name}`}
+                aria-label={`Editar ${accountTitle}`}
                 title="Editar conta"
                 onClick={onEdit}
                 className="rounded-lg p-2 text-[#777a83] hover:bg-[#f4f2f5] hover:text-[#3767e8]"
@@ -522,7 +574,7 @@ function AccountCard({
             {onArchive && (
               <button
                 type="button"
-                aria-label={`Arquivar ${account.name}`}
+                aria-label={`Arquivar ${accountTitle}`}
                 title="Arquivar conta"
                 onClick={onArchive}
                 className="rounded-lg p-2 text-[#a0a2a9] hover:bg-[#f4f2f5] hover:text-[#5b5d65]"
@@ -533,7 +585,7 @@ function AccountCard({
             {onDelete && (
               <button
                 type="button"
-                aria-label={`Excluir ${account.name}`}
+                aria-label={`Excluir ${accountTitle}`}
                 title="Excluir conta"
                 onClick={onDelete}
                 className="rounded-lg p-2 text-[#b84e45] hover:bg-[#fff0ef] hover:text-[#9f3f37]"
@@ -587,5 +639,20 @@ function getAccountOwnerLabel(
   return (
     ownershipOptions.find((option) => option.id === account.ownerUserId)?.label ||
     "Participante"
+  );
+}
+
+function getAccountTitle(
+  account: FinancialAccount,
+  ownershipOptions: AccountOwnerOption[],
+  viewerUserId: string,
+) {
+  return getFinancialAccountOwnerLabel(
+    account,
+    ownershipOptions.map((option) => ({
+      userId: option.id,
+      displayName: option.label,
+      isCurrentUser: option.id === viewerUserId,
+    })),
   );
 }
