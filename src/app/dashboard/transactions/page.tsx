@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFinance } from "@/hooks/use-finance";
 import { Button } from "@/components/ui/button";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import { Plus, Loader2, X, TrendingUp, Upload } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { TransactionsFilters } from "@/components/finance/transactions-filters";
@@ -18,7 +19,6 @@ import {
   useWorkspace,
   type WorkspaceParticipant,
 } from "@/contexts/workspace-context";
-import { getFinancialAccountOptions } from "@/actions/account-actions";
 import { getFinancialCategories } from "@/actions/category-actions";
 import { getRecurringTransactions } from "@/actions/finance-actions";
 import { getLocalDateKey } from "@/lib/finance/date";
@@ -54,6 +54,7 @@ const DEFAULT_EXPENSE_CATEGORIES = buildFinancialCategoryCatalog([]);
 const ITEMS_PER_PAGE = 15;
 
 export default function TransactionsPage() {
+  const { confirm, notify } = useAppFeedback();
   const router = useRouter();
   const searchParams = useSearchParams();
   const {
@@ -78,7 +79,23 @@ export default function TransactionsPage() {
   } = useFinance();
   const { hideValues, toggleHideValues } = usePreferences();
   const { activeWorkspace } = useWorkspace();
-  const [accountOptions, setAccountOptions] = useState<FinancialAccountOption[]>([]);
+  const accountOptions = useMemo<FinancialAccountOption[]>(
+    () =>
+      accountBalances
+        .filter((account) => !account.archivedAt)
+        .map(
+          ({ id, name, institutionName, type, ownership, ownerUserId }) => ({
+            id,
+            name,
+            institutionName,
+            type,
+            ownership,
+            ownerUserId,
+          }),
+        )
+        .sort((left, right) => left.name.localeCompare(right.name, "pt-BR")),
+    [accountBalances],
+  );
   const [categoryCatalog, setCategoryCatalog] = useState<FinancialCategory[]>(
     DEFAULT_EXPENSE_CATEGORIES,
   );
@@ -164,16 +181,6 @@ export default function TransactionsPage() {
   ]);
 
   useEffect(() => {
-    let active = true;
-    void getFinancialAccountOptions().then((options) => {
-      if (active) setAccountOptions(options);
-    });
-    return () => {
-      active = false;
-    };
-  }, [activeWorkspace?.id]);
-
-  useEffect(() => {
     const refreshCategories = () => setCategoryRefreshKey((current) => current + 1);
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") refreshCategories();
@@ -222,7 +229,9 @@ export default function TransactionsPage() {
 
   const openNewTransactionModal = useCallback(() => {
     const defaultAccount =
-      accountOptions.length === 1 ? accountOptions[0] : undefined;
+      accountOptions.length === 1 && accountOptions[0].ownership !== "partner"
+        ? accountOptions[0]
+        : undefined;
     setSelectedTx(null);
     setIsEditing(false);
     setFormData({
@@ -402,7 +411,11 @@ export default function TransactionsPage() {
       "count" in result &&
       Number(result.count) > 1
     ) {
-      alert(`${Number(result.count)} lançamentos recorrentes foram criados.`);
+      notify({
+        title: "Recorrência criada",
+        description: `${Number(result.count)} lançamentos recorrentes foram adicionados.`,
+        tone: "success",
+      });
     }
 
     setIsModalOpen(false);
@@ -412,12 +425,13 @@ export default function TransactionsPage() {
 
   const handleDeleteWrapper = async (id: string) => {
     const transaction = snapshotTransactions.find((item) => item.id === id);
-    if (
-      !window.confirm(
-        `Remover "${transaction?.description || "esta movimentação"}" (${transaction ? formatCurrency(transaction.amount) : id})? Ela deixará de aparecer nas suas movimentações.`,
-      )
-    )
-      return;
+    const confirmed = await confirm({
+      title: "Remover esta movimentação?",
+      description: `“${transaction?.description || "Movimentação"}”${transaction ? `, no valor de ${formatCurrency(transaction.amount)},` : ""} deixará de aparecer no histórico.`,
+      confirmLabel: "Remover movimentação",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     const result = await deleteTransaction(id);
     if (handleAuthError(result)) return;
     setSelectedTx(null);
@@ -425,24 +439,28 @@ export default function TransactionsPage() {
   };
 
   const handleDeleteRecurrenceWrapper = async (id: string) => {
-    if (
-      !confirm(
-        "Encerrar esta recorrência? Somente os próximos lançamentos pendentes serão removidos. Os já pagos serão preservados.",
-      )
-    )
-      return;
+    const confirmed = await confirm({
+      title: "Encerrar esta recorrência?",
+      description:
+        "Somente os próximos lançamentos pendentes serão removidos. Tudo o que já foi pago continuará preservado.",
+      confirmLabel: "Encerrar recorrência",
+      tone: "warning",
+    });
+    if (!confirmed) return;
 
     const result = await deleteRecurrence(id);
     if (handleAuthError(result)) return;
 
     if (result?.success && "count" in result) {
-      alert(
-        `${Number(result.count)} ${
+      notify({
+        title: "Recorrência encerrada",
+        description: `${Number(result.count)} ${
           Number(result.count) === 1
             ? "lançamento pendente foi removido"
             : "lançamentos pendentes foram removidos"
-        }. A recorrência foi encerrada.`,
-      );
+        }.`,
+        tone: "success",
+      });
     }
 
     setSelectedTx(null);
@@ -473,12 +491,20 @@ export default function TransactionsPage() {
         await parseTransactionsWorkbook(buffer);
 
       if (!hasSheets) {
-        alert("Esse arquivo nao tem nenhuma aba para importar.");
+        notify({
+          title: "Arquivo sem planilhas",
+          description: "Escolha um arquivo que tenha pelo menos uma aba para importar.",
+          tone: "warning",
+        });
         return;
       }
 
       if (imported.length === 0) {
-        alert("Nao encontrei transacoes validas nesse arquivo.");
+        notify({
+          title: "Nenhuma movimentação válida encontrada",
+          description: "Confira as colunas e os valores da planilha antes de tentar novamente.",
+          tone: "warning",
+        });
         return;
       }
 
@@ -487,12 +513,19 @@ export default function TransactionsPage() {
       if (result?.success) {
         const importedCount =
           "count" in result ? result.count : imported.length;
-        alert(`${importedCount} movimentações importadas.`);
+        notify({
+          title: "Importação concluída",
+          description: `${importedCount} movimentações foram importadas.`,
+          tone: "success",
+        });
       }
     } catch {
-      alert(
-        "Não foi possível ler esse arquivo. Confira se ele tem colunas como Data, Descrição, Categoria, Tipo, Valor e Status.",
-      );
+      notify({
+        title: "Não foi possível ler o arquivo",
+        description:
+          "Confira se ele tem colunas como Data, Descrição, Categoria, Tipo, Valor e Status.",
+        tone: "error",
+      });
     } finally {
       setIsImporting(false);
       event.target.value = "";
@@ -536,13 +569,12 @@ export default function TransactionsPage() {
     let gainAmount = 0;
 
     if (amount > investedAmount) {
-      const confirmed = window.confirm(
-        `O valor de resgate (${formatCurrency(
-          amount,
-        )}) é maior que o saldo disponível desse investimento (${formatCurrency(
-          investedAmount,
-        )}). Houve ganho nesse investimento?`,
-      );
+      const confirmed = await confirm({
+        title: "O resgate inclui rendimento?",
+        description: `O valor informado (${formatCurrency(amount)}) é maior que o saldo investido (${formatCurrency(investedAmount)}). Confirme se a diferença corresponde a ganho do investimento.`,
+        confirmLabel: "Sim, houve ganho",
+        tone: "primary",
+      });
 
       if (!confirmed) return;
 
@@ -832,32 +864,30 @@ export default function TransactionsPage() {
             className={`my-auto w-full overflow-hidden rounded-t-2xl border border-[#dfe5ee] bg-white shadow-[0_30px_90px_-30px_rgba(11,22,40,.58)] animate-in slide-in-from-bottom-4 sm:rounded-2xl sm:zoom-in-95 ${
               isRedeemModalOpen
                 ? "max-w-2xl"
-                : selectedTx && !isEditing
-                  ? "max-w-xl"
-                  : "max-w-3xl"
+                : "max-w-xl"
             }`}
           >
-            <div className="relative border-b border-[#e7ebf1] bg-[#fafbfe] px-4 pb-4 pt-5 sm:px-6">
+            <div className="relative border-b border-[#e7ebf1] bg-[#fafbfe] px-4 pb-3 pt-4 sm:px-5">
               <div className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-[#c8d0dc] sm:hidden" />
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    {isRedeemModalOpen
-                      ? "Investimentos"
-                      : isEditing
-                        ? "Edição"
-                        : selectedTx
-                          ? "Lançamento"
-                          : "Novo registro"}
-                  </p>
-                  <h3 className="mt-1 truncate text-xl font-bold tracking-tight text-[#0f1f36]">
+                  {(isRedeemModalOpen || isEditing || selectedTx) && (
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      {isRedeemModalOpen
+                        ? "Investimentos"
+                        : isEditing
+                          ? "Edição"
+                          : "Lançamento"}
+                    </p>
+                  )}
+                  <h3 className={`${isRedeemModalOpen || isEditing || selectedTx ? "mt-1" : ""} truncate text-xl font-bold tracking-tight text-[#0f1f36]`}>
                     {isRedeemModalOpen
                       ? "Resgatar investimento"
                       : isEditing
                         ? "Editar movimentação"
                         : selectedTx
                           ? "Detalhes da movimentação"
-                          : "Adicionar movimentação"}
+                          : "Nova movimentação"}
                   </h3>
                 </div>
                 <button
@@ -899,6 +929,7 @@ export default function TransactionsPage() {
               ) : selectedTx && !isEditing ? (
                 <TransactionDetailsModalContent
                   transaction={selectedTx}
+                  participants={participants}
                   account={
                     selectedTx.accountId
                       ? accountOptions.find(
@@ -938,6 +969,7 @@ export default function TransactionsPage() {
                 <TransactionFormModalContent
                   categories={formCategories}
                   accountOptions={accountOptions}
+                  accountOptionsLoading={accountBalancesLoading}
                   formData={formData}
                   participants={participants}
                   isEditing={isEditing}
