@@ -270,6 +270,13 @@ do fim do período soma o saldo disponível às entradas ainda pendentes e subtr
 as despesas ainda pendentes, considerando também pendências vencidas e impedindo
 que uma movimentação já confirmada por paidAt seja projetada novamente.
 
+Ao consultar um ciclo futuro em Movimentações, o saldo inicial previsto carrega o
+efeito das pendências desde o início do ciclo atual até a véspera do período
+selecionado. Os cartões “A receber” e “A pagar” continuam restritos ao período
+escolhido, e o saldo final previsto aplica esses compromissos sobre o saldo inicial.
+Assim, a continuidade entre ciclos permanece visível sem reclassificar contas de
+ciclos anteriores como compromissos do ciclo consultado.
+
 Ao excluir um espaço ou a conta proprietária, o servidor usa exclusão recursiva para
 remover também todas as subcoleções financeiras, de auditoria e de segurança.
 
