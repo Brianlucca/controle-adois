@@ -278,6 +278,13 @@ aplica esses compromissos sobre o saldo inicial. A Visão geral, Movimentações
 assistente reutilizam a mesma regra pura, preservando a continuidade entre ciclos
 sem reclassificar contas anteriores como compromissos do ciclo consultado.
 
+Em Relatórios, o destaque financeiro representa o saldo previsto das contas, não
+apenas a diferença entre entradas e saídas confirmadas. O resultado confirmado
+permanece identificado como informação secundária, enquanto entradas e saídas
+mostram separadamente valores realizados e pendentes. A composição por categoria
+inclui despesas pagas e pendentes, exclui investimentos e agrupa categorias menores
+em “Outras” para preservar a leitura em telas grandes e pequenas.
+
 Ao excluir um espaço ou a conta proprietária, o servidor usa exclusão recursiva para
 remover também todas as subcoleções financeiras, de auditoria e de segurança.
 
