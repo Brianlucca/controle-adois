@@ -14,6 +14,7 @@ import {
   FinancialAccountType,
 } from "@/lib/finance/account-types";
 import { getLocalDateKey } from "@/lib/finance/date";
+import { formatFinancialAccountParticipantNames } from "@/lib/finance/account-labels";
 
 interface AccountFormPanelProps {
   ownershipOptions: AccountOwnerOption[];
@@ -37,7 +38,6 @@ export function AccountFormPanel({
     ownershipOptions,
     viewerUserId,
   );
-  const [name, setName] = useState(initialValues?.name || "");
   const [institutionName, setInstitutionName] = useState(
     initialValues?.institutionName || "",
   );
@@ -58,13 +58,21 @@ export function AccountFormPanel({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const generatedAccountName = formatFinancialAccountParticipantNames(
+    ownershipOptions.map((option) => ({
+      userId: option.id,
+      displayName: option.label,
+      isCurrentUser: option.id === viewerUserId,
+    })),
+    ownerUserId,
+  );
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
     setError("");
     const result = await onSubmit({
-      name,
+      name: generatedAccountName,
       institutionName,
       type,
       ownership: ownerUserId
@@ -98,14 +106,25 @@ export function AccountFormPanel({
         </div>
       </div>
       <div className="grid gap-4 p-5 md:grid-cols-2 lg:grid-cols-3">
-        <Field label="Nome da conta">
-          <Input
-            required
-            maxLength={60}
-            placeholder="Ex.: Conta principal"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
+        <Field label="De quem é?">
+          <select
+            value={ownerUserId || "joint"}
+            onChange={(event) => {
+              const value = event.target.value;
+              setOwnerUserId(value === "joint" ? null : value);
+            }}
+            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/15"
+          >
+            <option value="joint">{ACCOUNT_OWNERSHIP_LABELS.joint}</option>
+            {ownershipOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs leading-5 text-[#858790]">
+            Será exibida como <strong className="font-bold text-[#65738a]">{generatedAccountName}</strong>.
+          </p>
         </Field>
         <Field label="Banco ou instituição">
           <div className="flex items-center gap-2">
@@ -133,23 +152,6 @@ export function AccountFormPanel({
             {Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="De quem é?">
-          <select
-            value={ownerUserId || "joint"}
-            onChange={(event) => {
-              const value = event.target.value;
-              setOwnerUserId(value === "joint" ? null : value);
-            }}
-            className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/15"
-          >
-            <option value="joint">{ACCOUNT_OWNERSHIP_LABELS.joint}</option>
-            {ownershipOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
               </option>
             ))}
           </select>
