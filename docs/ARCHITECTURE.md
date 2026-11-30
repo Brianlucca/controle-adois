@@ -174,6 +174,13 @@ nova despesa começa pessoal e fora do acerto, que só surge quando a divisão o
 pagador escolhido cria diferença entre as pessoas.
 O seletor de conta reutiliza o resumo de saldos já carregado pelo provider
 financeiro, sem fazer uma segunda consulta ao abrir a tela de movimentações.
+Os participantes do espaço são hidratados em lote com o nome de perfil do
+Firebase Authentication ao carregar o espaço ativo. Rótulos de conta mostram
+esses nomes, nunca o endereço de e-mail; valores legados recebem um fallback
+legível até a hidratação terminar. A lista de contas usa um popover em portal,
+posicionado conforme o espaço disponível na janela para não ser recortado pelo
+modal de movimentação. Seletores, projeções e histórico de transferências usam o
+mesmo formato `instituição — titulares`, distinguindo contas das mesmas pessoas.
 O registro de movimentações pelo assistente também reutiliza essas contas e exige
 uma confirmação visual do banco antes de persistir. Metas possuem uma tela própria;
 o assistente consulta os três formatos e direciona a atualização para essa tela,
