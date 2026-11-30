@@ -38,7 +38,9 @@ src/
 | `/dashboard` | Visão geral financeira |
 | `/dashboard/accounts` | Contas financeiras, saldos e transferências internas |
 | `/dashboard/transactions` | Movimentações e importação |
+| `/dashboard/settlement` | Conferência do acerto do ciclo entre participantes |
 | `/dashboard/budgets` | Limites individuais e compartilhados por categoria no ciclo |
+| `/dashboard/goals` | Metas de valor, etapas e constância do casal |
 | `/dashboard/payments` | Boletos e contas pendentes |
 | `/dashboard/calendar` | Calendário financeiro |
 | `/dashboard/reports` | Relatórios |
@@ -55,6 +57,16 @@ src/
 4. A autorização confirma participação e permissão antes de acessar dados.
 5. Operações financeiras usam Firebase Admin e registram auditoria quando aplicável.
 6. Contextos e hooks entregam o estado necessário às páginas.
+
+Os providers de autenticação, espaço, preferências e finanças ficam restritos ao
+layout do dashboard. A landing page e as rotas de autenticação renderizam sem
+aguardar a hidratação desses estados privados.
+
+O `AppFeedbackProvider`, montado no layout raiz, é a camada visual global para
+notificações e confirmações. Telas e hooks devem usar `useAppFeedback` em vez de
+`alert`, `confirm` ou `prompt` do navegador. A API também oferece confirmação
+digitada para operações permanentes, sem deslocar regras de autorização ou de
+domínio para o cliente.
 
 ## Estrutura atual no Firestore
 
@@ -73,6 +85,7 @@ workspaces/{workspaceId}/categoryNameKeys/{normalizedNameHash}
 workspaces/{workspaceId}/actionRateLimits/{subjectScopeHash}
 workspaces/{workspaceId}/auditLogs/{auditLogId}
 workspaces/{workspaceId}/goals/{goalId}
+workspaces/{workspaceId}/goals/{goalId}/progressEntries/{entryId}
 terms_acceptances/{acceptanceId}
 ```
 
@@ -136,6 +149,36 @@ que já lê a conta para atualizar o saldo, reutiliza os participantes obtidos n
 validação do espaço ativo e rejeita identificadores externos. Não há leitura
 adicional por participante ou por lançamento.
 
+Na interface, uma saída pessoal aparece pelo primeiro nome de cada participante;
+“Nosso” representa uma despesa compartilhada. O seletor de conta combina instituição
+e titular em um rótulo consistente, como “Itaú — Destruidor” ou
+“Nubank — Destruidor e Maria”, e
+apresenta as opções em uma lista visual com banco e titular separados. A divisão
+compartilhada começa igual e pode ser personalizada,
+sempre fechando o total em centavos. O acerto do ciclo considera somente despesas
+pagas com alocação válida, calcula a menor transferência líquida entre pessoas e
+é apenas informativo: não cria receita, despesa, cobrança ou movimentação
+automática. Valores pagos por conta conjunta não geram dívida entre o casal.
+
+Contas financeiras não possuem apelido editável. O título é derivado dos
+participantes do nosso espaço: uma conta pessoal usa o primeiro nome do titular e
+uma conta compartilhada reúne os nomes das pessoas incluídas. A instituição
+financeira permanece um dado separado. O servidor repete essa derivação ao criar
+ou editar a conta, evitando que nomes antigos ou manuais voltem a aparecer.
+O cadastro de movimentações mantém somente tipo, descrição e valor no fluxo
+principal. Data, categoria, conta e status recebem padrões seguros e permanecem
+editáveis em detalhes recolhidos. A classificação usada pelo acerto também é
+opcional; a escolha compacta pelos nomes das pessoas ou “Nosso” fica
+visível no fluxo rápido, enquanto divisão e pagador permanecem recolhidos. Uma
+nova despesa começa pessoal e fora do acerto, que só surge quando a divisão ou o
+pagador escolhido cria diferença entre as pessoas.
+O seletor de conta reutiliza o resumo de saldos já carregado pelo provider
+financeiro, sem fazer uma segunda consulta ao abrir a tela de movimentações.
+O registro de movimentações pelo assistente também reutiliza essas contas e exige
+uma confirmação visual do banco antes de persistir. Metas possuem uma tela própria;
+o assistente consulta os três formatos e direciona a atualização para essa tela,
+sem manter uma segunda interface de objetivos dentro do chat.
+
 Os orçamentos são limites recorrentes por ciclo e nunca movimentam saldo. Cada
 registro define categoria, escopo compartilhado ou individual, titular quando
 aplicável, responsável pelo acompanhamento e valor em centavos. O uso é derivado
@@ -151,6 +194,27 @@ espaço, mantém uma cota atômica de 48 registros e registra criação, ediçã
 arquivamento, restauração e exclusão na auditoria. Excluir um orçamento remove
 somente o limite e não altera movimentações ou saldos. A listagem é limitada a 48 documentos e
 não relê movimentações.
+
+As metas ficam isoladas por espaço e suportam três formatos: valor-alvo, plano por
+etapas e desafio de constância. Metas podem ser do casal ou individuais e sempre
+possuem uma pessoa responsável pelo acompanhamento. O progresso de valor é
+declarativo e produz somente um plano mensal; etapas usam checklist e desafios
+usam contagem. Nenhum desses formatos reserva dinheiro, cria saldo, receita,
+despesa ou movimentação. Registros antigos de objetivo com valores em reais são
+convertidos na leitura para centavos e continuam visíveis.
+
+Criação, edição e exclusão de metas validam participantes e o espaço ativo no
+servidor, aplicam limite de 36 registros, rate limit por usuário e espaço e deixam
+auditoria. Os cálculos de progresso, ritmo e resumo permanecem puros em
+`src/lib/finance/goals.ts`.
+
+Edição de metadados e atualização de progresso são fluxos separados. Metas de
+valor registram entradas e retiradas em um histórico próprio, sempre preservando
+o valor anterior e o posterior. Etapas são adicionadas e concluídas em um modal
+dedicado; desafios de constância recebem acréscimos ou correções de contagem. Cada
+alteração valida que o progresso não fique negativo e não toca nos saldos bancários.
+Desafios usam somente unidades predefinidas (`dias`, `semanas`, `meses` ou `vezes`),
+evitando textos livres inconsistentes entre o cadastro e os cartões.
 
 As categorias financeiras formam um catálogo por espaço, administrado somente em
 Configurações e consumido pelas telas de Movimentações e Orçamento. A aplicação oferece um
