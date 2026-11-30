@@ -251,6 +251,7 @@ export function GlobalFinancialAssistant() {
           : undefined,
         goalSummaries,
         range: assistantRange,
+        currentCycleStartKey: cycleRange.from,
       });
       setMessages((items) => [...items, { role: "assistant", text: answer }]);
       setAnswering(false);

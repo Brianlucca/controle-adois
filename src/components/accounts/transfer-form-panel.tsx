@@ -2,6 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { ArrowDown, ArrowRightLeft, Loader2 } from "lucide-react";
+import { TransferAccountPicker } from "@/components/accounts/transfer-account-picker";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
@@ -89,7 +90,7 @@ export function TransferFormPanel({
       </div>
       <div className="space-y-4 p-5">
         <div className="grid items-end gap-3 md:grid-cols-[1fr_auto_1fr]">
-          <AccountSelect
+          <TransferAccountPicker
             label="Sai de"
             accounts={accounts}
             hideValues={hideValues}
@@ -105,7 +106,7 @@ export function TransferFormPanel({
           >
             <ArrowDown size={17} className="md:rotate-[-90deg]" />
           </button>
-          <AccountSelect
+          <TransferAccountPicker
             label="Vai para"
             accounts={accounts}
             hideValues={hideValues}
@@ -189,46 +190,6 @@ export function TransferFormPanel({
         </Button>
       </div>
     </form>
-  );
-}
-
-function AccountSelect({
-  label,
-  accounts,
-  hideValues,
-  value,
-  excludedId,
-  onChange,
-}: {
-  label: string;
-  accounts: FinancialAccount[];
-  hideValues: boolean;
-  value: string;
-  excludedId: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="space-y-1.5">
-      <span className="block text-xs font-bold uppercase tracking-[.1em] text-[#65738a]">
-        {label}
-      </span>
-      <select
-        required
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-11 w-full rounded-xl border border-[#dedce1] bg-white px-3 text-sm outline-none focus:border-[#4f9a8d] focus:ring-2 focus:ring-[#3767e8]/15"
-      >
-        <option value="">Selecione uma conta</option>
-        {accounts
-          .filter((account) => account.id !== excludedId)
-          .map((account) => (
-            <option key={account.id} value={account.id}>
-              {getTransferAccountLabel(account)} ·{" "}
-              {hideValues ? "••••••" : formatCurrency(account.currentBalance)}
-            </option>
-          ))}
-      </select>
-    </label>
   );
 }
 

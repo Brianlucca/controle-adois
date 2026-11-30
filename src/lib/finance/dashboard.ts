@@ -1,6 +1,9 @@
 import { calculatePeriodFinancialMetrics } from "@/lib/finance/financial-metrics";
 import { Transaction } from "@/lib/types";
-import { calculateFinancialPosition } from "@/lib/finance/financial-position";
+import {
+  calculateFinancialPosition,
+  calculatePeriodFinancialPosition,
+} from "@/lib/finance/financial-position";
 
 export interface DashboardChartPoint {
   name: string;
@@ -22,18 +25,31 @@ export function calculateDashboardData(
   snapshotTransactions: Transaction[] = periodTransactions,
   projectionEndKey: string = todayKey,
   currentAccountBalance?: number,
+  projectionStartKey?: string,
+  currentCycleStartKey?: string,
 ) {
   const periodMetrics = calculatePeriodFinancialMetrics(periodTransactions, todayKey);
   const income = periodMetrics.totalIncome;
   const expense = periodMetrics.totalExpense;
 
-  const position = calculateFinancialPosition(
-    snapshotTransactions,
-    todayKey,
-    projectionEndKey,
-    currentAccountBalance,
-  );
+  const periodPosition = projectionStartKey && currentCycleStartKey
+    ? calculatePeriodFinancialPosition(snapshotTransactions, {
+        todayKey,
+        period: { from: projectionStartKey, to: projectionEndKey },
+        currentCycleStartKey,
+        currentAccountBalance,
+      })
+    : null;
+  const position =
+    periodPosition || calculateFinancialPosition(
+        snapshotTransactions,
+        todayKey,
+        projectionEndKey,
+        currentAccountBalance,
+      );
   const balance = position.availableBalance;
+  const openingProjectedBalance =
+    periodPosition?.openingProjectedBalance ?? balance;
   const pendingIncome = position.scheduledIncome;
   const pendingExpense = position.scheduledExpense;
   const projectedBalance = position.projectedBalance;
@@ -94,7 +110,7 @@ export function calculateDashboardData(
     .sort((left, right) => right.value - left.value)
     .slice(0, 5);
 
-  const recentTransactions = [...snapshotTransactions]
+  const recentTransactions = [...periodTransactions]
     .sort(
       (a, b) =>
         new Date(b.createdAt || b.dueDate).getTime() -
@@ -102,7 +118,7 @@ export function calculateDashboardData(
     )
     .slice(0, 5);
 
-  const upcomingBills = snapshotTransactions
+  const upcomingBills = periodTransactions
     .filter(
       (transaction) =>
         transaction.type === "expense" && transaction.status === "pending"
@@ -116,6 +132,7 @@ export function calculateDashboardData(
     income,
     expense,
     balance,
+    openingProjectedBalance,
     pendingIncome,
     pendingExpense,
     projectedBalance,
