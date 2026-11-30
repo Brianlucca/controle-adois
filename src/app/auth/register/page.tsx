@@ -1,31 +1,22 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
-  updateProfile,
   sendEmailVerification,
+  updateProfile,
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
+import { AlertCircle, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { auth } from "@/lib/firebase-client";
 import { ensurePersonalWorkspace } from "@/actions/workspace-actions";
 import { recordTermsAcceptance } from "@/actions/auth-actions";
-import { useRouter } from "next/navigation";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { TermsModal } from "@/components/terms-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TermsModal } from "@/components/terms-modal";
-import {
-  Loader2,
-  User,
-  Mail,
-  Lock,
-  AlertCircle,
-  Eye,
-  EyeOff,
-  ArrowRight,
-} from "lucide-react";
-import { ControleADoisMark } from "@/components/controle-adois-logo";
-import Link from "next/link";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -33,281 +24,123 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
-
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
-    const hasAcceptedTerms = localStorage.getItem("termsAccepted");
-    if (!hasAcceptedTerms) {
-      setShowTermsModal(true);
-    }
+    const storedAcceptance = localStorage.getItem("termsAccepted") === "true";
+    if (storedAcceptance) setTermsAccepted(true);
   }, []);
 
-  const handleAcceptTerms = async (userAgent: string) => {
+  async function handleAcceptTerms(userAgent: string) {
     try {
-      const result = await recordTermsAcceptance("anonymous", userAgent);
-
-      if (result.success) {
-        localStorage.setItem("termsAccepted", "true");
-        setShowTermsModal(false);
-      } else {
-        localStorage.setItem("termsAccepted", "true");
-        setShowTermsModal(false);
-      }
-    } catch {
+      await recordTermsAcceptance("anonymous", userAgent);
+    } finally {
       localStorage.setItem("termsAccepted", "true");
+      setTermsAccepted(true);
       setShowTermsModal(false);
     }
-  };
-
-  const handleDeclineTerms = () => {
-    router.push("/");
-  };
+  }
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
     setError("");
 
     if (password.length < 6) {
-      setError("A senha deve ter no mínimo 6 caracteres.");
-      setLoading(false);
+      setError("Crie uma senha com pelo menos 6 caracteres.");
       return;
     }
-
     if (password !== confirmPassword) {
-      setError("As senhas não coincidem.");
-      setLoading(false);
+      setError("As senhas ainda não são iguais.");
+      return;
+    }
+    if (!termsAccepted) {
+      setShowTermsModal(true);
       return;
     }
 
+    setLoading(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        email,
-        password,
-      );
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
-
       await updateProfile(user, { displayName: name });
       await ensurePersonalWorkspace(await user.getIdToken(), email);
       await sendEmailVerification(user);
-
       await recordTermsAcceptance("anonymous", navigator.userAgent);
-
       router.push("/auth/verify");
-    } catch (error) {
-      const errorCode = error instanceof FirebaseError ? error.code : "";
-      if (errorCode === "auth/email-already-in-use")
-        setError("Este e-mail já está cadastrado.");
-      else setError("Erro ao criar conta. Verifique seus dados.");
+    } catch (caughtError) {
+      const errorCode = caughtError instanceof FirebaseError ? caughtError.code : "";
+      if (errorCode === "auth/email-already-in-use") {
+        setError("Este e-mail já tem uma conta. Que tal entrar?");
+      } else if (errorCode === "auth/invalid-email") {
+        setError("Confira o formato do e-mail informado.");
+      } else {
+        setError("Não foi possível criar a conta agora. Confira os dados e tente novamente.");
+      }
     } finally {
       setLoading(false);
     }
   }
 
-  const passwordsMatch = password.length > 0 && password === confirmPassword;
+  const hasMinimumPassword = password.length >= 6;
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
 
   return (
-    <div className="auth-page fixed inset-0 z-50 grid h-screen w-full overflow-hidden bg-[#fbfaf7] font-sans lg:grid-cols-[.92fr_1.08fr]">
-      <div className="relative flex h-full flex-col items-center justify-center overflow-y-auto bg-[#fbfaf7] px-6 py-12 lg:px-16 xl:px-24">
-        <div className="w-full max-w-[400px] mx-auto space-y-8">
-          <div className="space-y-2 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 text-slate-900 mb-2 justify-center lg:justify-start">
-              <div className="rounded-xl border border-[#dce4f0] bg-white p-2 shadow-sm">
-                <ControleADoisMark className="h-6 w-6" />
-              </div>
-              <span className="font-bold text-xl tracking-tight">
-                Controle A Dois
-              </span>
-            </div>
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              Crie sua conta
-            </h1>
-            <p className="text-slate-500 text-sm">
-              Gestão financeira inteligente para parceiros.
-            </p>
+    <AuthShell mode="register">
+      <div className="w-full">
+        <span className="text-xs font-extrabold uppercase tracking-[.14em] text-[#6978e8]">Leva só um minutinho</span>
+        <h1 className="mt-3 text-[2.55rem] font-black leading-[1.02] tracking-[-.055em] text-[#17352f]">Primeiro, o seu acesso.</h1>
+        <p className="mt-3 text-[15px] leading-6 text-[#6d7c77]">Depois vocês personalizam o espaço do casal com calma.</p>
+
+        <form onSubmit={handleRegister} className="mt-7 space-y-4">
+          <div className="space-y-2">
+            <label htmlFor="register-name" className="text-sm font-extrabold text-[#29453f]">Como podemos chamar você?</label>
+            <Input id="register-name" name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Seu nome" className="h-14 rounded-2xl border-[#d8ddd5] px-4 text-base focus-visible:border-[#6978e8] focus-visible:ring-[#6978e8]/15" />
           </div>
 
-          <form onSubmit={handleRegister} className="space-y-5">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="register-name"
-                className="text-xs font-bold text-slate-700 uppercase tracking-wide"
-              >
-                Nome Completo
-              </label>
+          <div className="space-y-2">
+            <label htmlFor="register-email" className="text-sm font-extrabold text-[#29453f]">E-mail</label>
+            <Input type="email" id="register-email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="voce@email.com" className="h-14 rounded-2xl border-[#d8ddd5] px-4 text-base focus-visible:border-[#6978e8] focus-visible:ring-[#6978e8]/15" />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="register-password" className="text-sm font-extrabold text-[#29453f]">Crie uma senha</label>
               <div className="relative">
-                <User
-                  className="absolute left-3 top-3.5 text-slate-400"
-                  size={18}
-                />
-                <Input
-                  id="register-name"
-                  name="name"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  placeholder="Seu nome"
-                  className="pl-10 h-12 bg-slate-50 text-slate-900 border-slate-200 focus:bg-white focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all rounded-lg"
-                />
+                <Input type={showPassword ? "text" : "password"} id="register-password" name="new-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="6 ou mais caracteres" className="h-14 rounded-2xl border-[#d8ddd5] px-4 pr-11 text-sm focus-visible:border-[#6978e8] focus-visible:ring-[#6978e8]/15" />
+                <button type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar senhas" : "Mostrar senhas"} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[#788681] hover:bg-[#f1f3ee]">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
             </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="register-email"
-                className="text-xs font-bold text-slate-700 uppercase tracking-wide"
-              >
-                E-mail Profissional
-              </label>
-              <div className="relative">
-                <Mail
-                  className="absolute left-3 top-3.5 text-slate-400"
-                  size={18}
-                />
-                <Input
-                  type="email"
-                  id="register-email"
-                  name="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  placeholder="exemplo@email.com"
-                  className="pl-10 h-12 bg-slate-50 text-slate-900 border-slate-200 focus:bg-white focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all rounded-lg"
-                />
-              </div>
+            <div className="space-y-2">
+              <label htmlFor="register-password-confirmation" className="text-sm font-extrabold text-[#29453f]">Repita a senha</label>
+              <Input type={showPassword ? "text" : "password"} id="register-password-confirmation" name="new-password-confirmation" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required placeholder="Digite novamente" className={`h-14 rounded-2xl px-4 text-sm focus-visible:ring-[#6978e8]/15 ${passwordsMatch ? "border-[#79a985] bg-[#f5faed]" : "border-[#d8ddd5]"}`} />
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="register-password"
-                  className="text-xs font-bold text-slate-700 uppercase tracking-wide"
-                >
-                  Senha
-                </label>
-                <div className="relative">
-                  <Lock
-                    className="absolute left-3 top-3.5 text-slate-400"
-                    size={18}
-                  />
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    id="register-password"
-                    name="new-password"
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    placeholder="******"
-                    className="pl-10 pr-10 h-12 text-slate-900 bg-slate-50 border-slate-200 focus:bg-white focus:ring-2 focus:ring-slate-900 focus:border-transparent rounded-lg"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-700"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
+          <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+            <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 ${hasMinimumPassword ? "bg-[#edf7e4] text-[#397154]" : "bg-[#f0f2ed] text-[#7b8883]"}`}><Check size={12} /> 6 ou mais caracteres</span>
+            <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 ${passwordsMatch ? "bg-[#edf7e4] text-[#397154]" : "bg-[#f0f2ed] text-[#7b8883]"}`}><Check size={12} /> Senhas iguais</span>
+          </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="register-password-confirmation"
-                  className="text-xs font-bold text-slate-700 uppercase tracking-wide"
-                >
-                  Confirmar
-                </label>
-                <div className="relative">
-                  <Lock
-                    className={`absolute left-3 top-3.5 ${passwordsMatch && confirmPassword ? "text-emerald-600" : "text-slate-400"}`}
-                    size={18}
-                  />
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    id="register-password-confirmation"
-                    name="new-password-confirmation"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                    placeholder="******"
-                    className={`pl-10 h-12 text-slate-900 bg-slate-50 border-slate-200 focus:bg-white focus:ring-2 transition-all rounded-lg ${passwordsMatch && confirmPassword ? "ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/20" : "focus:ring-slate-900"}`}
-                  />
-                </div>
-              </div>
-            </div>
+          <div className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs ${termsAccepted ? "border-[#cfe3bf] bg-[#f3f9eb] text-[#397154]" : "border-[#e0e3dc] bg-white text-[#66756f]"}`}>
+            <span className="flex items-center gap-2 font-semibold">{termsAccepted && <Check size={15} />} {termsAccepted ? "Termos aceitos" : "Leia e aceite os termos antes de criar a conta"}</span>
+            <button type="button" onClick={() => setShowTermsModal(true)} className="shrink-0 font-extrabold text-[#5c69ce] hover:underline">{termsAccepted ? "Rever" : "Ler termos"}</button>
+          </div>
 
-            {error && (
-              <div className="p-4 bg-red-50 text-red-700 text-sm rounded-lg flex items-start gap-3 border-l-4 border-red-600 animate-in fade-in">
-                <AlertCircle size={18} className="shrink-0 mt-0.5" />
-                <span className="font-medium">{error}</span>
-              </div>
-            )}
+          {error && <div role="alert" className="flex items-start gap-3 rounded-2xl border border-[#f3c8c0] bg-[#fff0ed] p-4 text-sm font-semibold text-[#a84135]"><AlertCircle size={18} className="mt-0.5 shrink-0" /><span>{error}</span></div>}
 
-            <Button
-              type="submit"
-              disabled={loading}
-              className="mt-2 h-12 w-full rounded-xl bg-[#3767e8] text-base font-bold text-white hover:bg-[#2854cf]"
-            >
-              {loading ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <span className="flex items-center gap-2">
-                  Criar Conta <ArrowRight size={18} />
-                </span>
-              )}
-            </Button>
+          <Button type="submit" disabled={loading} className="h-14 w-full rounded-2xl bg-[#17352f] text-base text-white shadow-none hover:bg-[#244a42]">
+            {loading ? <><Loader2 className="mr-2 animate-spin" size={18} /> Criando seu espaço...</> : "Criar meu acesso"}
+          </Button>
+        </form>
 
-            <p className="text-center text-sm text-slate-500 pt-2">
-              Já tem uma conta?{" "}
-              <Link
-                href="/auth/login"
-                className="font-bold text-slate-900 hover:underline"
-              >
-                Entrar agora
-              </Link>
-            </p>
-          </form>
-        </div>
-
-        <div className="mt-8 lg:hidden text-center text-xs text-slate-400">
-          &copy; 2025 Controle A Dois.
-        </div>
+        <p className="mt-6 text-center text-sm text-[#6d7c77]">Já tem uma conta? <Link href="/auth/login" className="font-extrabold text-[#5c69ce] hover:underline">Entrar agora</Link></p>
       </div>
 
-      <div className="auth-art relative hidden h-full overflow-hidden bg-[#1b1c22] lg:block">
-        <div className="relative z-10 h-full flex flex-col justify-end p-16 xl:p-24 text-white max-w-2xl">
-          <div className="mb-8">
-            <h2 className="text-5xl font-bold leading-tight mb-6">
-              Planejem juntos. <br />
-              <span className="text-teal-500">Conquistem juntos.</span>
-            </h2>
-            <p className="text-lg text-slate-300 leading-relaxed font-light">
-              Reúna receitas, despesas, contas e investimentos em um espaço
-              compartilhado, claro e fácil de acompanhar.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-4 text-sm text-slate-400 font-medium tracking-wider uppercase">
-            <div className="h-px w-12 bg-teal-600"></div>
-            Finanças compartilhadas
-          </div>
-        </div>
-      </div>
-
-      <TermsModal
-        isOpen={showTermsModal}
-        onAccept={handleAcceptTerms}
-        onDecline={handleDeclineTerms}
-      />
-    </div>
+      <TermsModal isOpen={showTermsModal} onAccept={handleAcceptTerms} onDecline={() => setShowTermsModal(false)} />
+    </AuthShell>
   );
 }
