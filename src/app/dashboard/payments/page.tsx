@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useFinance } from "@/hooks/use-finance";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import { formatCurrency } from "@/lib/utils";
 import {
   Receipt,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 
 export default function PaymentsPage() {
+  const { confirm } = useAppFeedback();
   const { snapshotTransactions, updateTransactionStatus, loading } =
     useFinance();
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -56,7 +58,14 @@ export default function PaymentsPage() {
 
   const handlePay = async (id: string) => {
     if (payingId) return;
-    if (!window.confirm("Você concluiu este Pix ou boleto no aplicativo do banco? Só confirme depois do pagamento real.")) return;
+    const confirmed = await confirm({
+      title: "Pagamento concluído no banco?",
+      description:
+        "Confirme somente depois de pagar o Pix ou boleto no aplicativo do banco. O Controle A Dois apenas atualizará o status da movimentação.",
+      confirmLabel: "Sim, já paguei",
+      tone: "primary",
+    });
+    if (!confirmed) return;
 
     setPayingId(id);
     await updateTransactionStatus(id, "paid");
