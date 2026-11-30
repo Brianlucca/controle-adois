@@ -15,7 +15,9 @@ import {
   Menu,
   PieChart,
   Plus,
+  Scale,
   Settings,
+  Target,
   UsersRound,
   WalletCards,
   X,
@@ -28,8 +30,10 @@ import { cn } from "@/lib/utils";
 const primaryNavigation = [
   { href: "/dashboard", label: "Visão geral", icon: Home, exact: true },
   { href: "/dashboard/transactions", label: "Movimentações", icon: WalletCards },
+  { href: "/dashboard/settlement", label: "Acerto do ciclo", icon: Scale },
   { href: "/dashboard/accounts", label: "Contas", icon: Landmark },
   { href: "/dashboard/budgets", label: "Orçamento", icon: Gauge },
+  { href: "/dashboard/goals", label: "Metas", icon: Target },
   { href: "/dashboard/payments", label: "Contas a pagar", icon: CreditCard },
   { href: "/dashboard/calendar", label: "Agenda financeira", icon: CalendarDays },
   { href: "/dashboard/reports", label: "Relatórios", icon: PieChart },
@@ -40,7 +44,15 @@ const accountNavigation = [
   { href: "/dashboard/settings", label: "Configurações", icon: Settings },
 ];
 
-const moreNavigation = [...primaryNavigation.slice(3), ...accountNavigation];
+const moreNavigation = [
+  ...primaryNavigation.filter(
+    (item) =>
+      !["/dashboard", "/dashboard/transactions", "/dashboard/accounts"].includes(
+        item.href,
+      ),
+  ),
+  ...accountNavigation,
+];
 
 export function DashboardNavigation({
   userInitials,
@@ -162,7 +174,7 @@ export function DashboardNavigation({
               }}
               className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-[#f4f7fb]"
             >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#102540] text-xs font-extrabold text-white">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#102540] text-xs font-extrabold text-[#ffffff]">
                 {userInitials}
               </span>
               <span className="min-w-0 flex-1">
