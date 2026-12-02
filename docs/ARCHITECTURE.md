@@ -260,9 +260,10 @@ próprio espaço. O realizado considera despesas pagas no ciclo e a projeção s
 as pendências, sem movimentar saldo ou duplicar despesas.
 
 O ciclo financeiro é definido somente pelo dia inicial, limitado do dia 1 ao 28.
-O término é sempre o dia imediatamente anterior ao início do ciclo seguinte.
-Assim, um ciclo iniciado no dia 13 termina no dia 12 do mês seguinte, sem lacunas
-ou sobreposição; um ciclo iniciado no dia 1 corresponde ao mês civil atual.
+O dia de fechamento é incluído no intervalo: um ciclo iniciado no dia 13 termina
+no dia 13 do mês seguinte, garantindo que os compromissos desse dia façam parte do
+ciclo. O dia de fechamento também é a fronteira inicial do ciclo seguinte. Um ciclo
+iniciado no dia 1 continua correspondendo ao mês civil atual.
 
 O saldo disponível usa a soma materializada das contas ativas como fonte de
 verdade, e não uma reconstrução parcial pelas movimentações carregadas. A previsão
