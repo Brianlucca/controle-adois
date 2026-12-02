@@ -12,16 +12,16 @@ describe("personal financial cycle", () => {
   it("infers payday from repeated income dates", () => {
     expect(inferFinancialCycleStartDay([income("2026-06-13"), income("2026-07-13"), income("2026-08-13")])).toBe(13);
   });
-  it("builds a cycle from the 13th through the 12th", () => {
-    expect(getFinancialCycleRange(new Date("2026-08-20T12:00:00"), 13)).toEqual({ from: "2026-08-13", to: "2026-09-12" });
+  it("includes the closing day in a cycle from the 13th through the next 13th", () => {
+    expect(getFinancialCycleRange(new Date("2026-12-02T12:00:00"), 13)).toEqual({ from: "2026-11-13", to: "2026-12-13" });
   });
   it("uses the previous cycle before payday", () => {
-    expect(getFinancialCycleRange(new Date("2026-08-05T12:00:00"), 13)).toEqual({ from: "2026-07-13", to: "2026-08-12" });
+    expect(getFinancialCycleRange(new Date("2026-08-05T12:00:00"), 13)).toEqual({ from: "2026-07-13", to: "2026-08-13" });
   });
-  it("does not overlap adjacent cycles", () => {
+  it("keeps the closing day as the boundary of adjacent cycles", () => {
     const current = getFinancialCycleRange(new Date("2026-08-20T12:00:00"), 13);
     const next = getFinancialCycleRange(new Date("2026-09-20T12:00:00"), 13);
-    expect(current.to).toBe("2026-09-12");
+    expect(current.to).toBe("2026-09-13");
     expect(next.from).toBe("2026-09-13");
   });
   it("keeps a day-one cycle inside the current calendar month", () => {
@@ -35,7 +35,7 @@ describe("personal financial cycle", () => {
       from: "2028-02-01",
       to: "2028-02-29",
     });
-    expect(getFinancialCycleEndDay(13)).toBe(12);
+    expect(getFinancialCycleEndDay(13)).toBe(13);
     expect(getFinancialCycleEndDay(1)).toBe(31);
   });
 });
