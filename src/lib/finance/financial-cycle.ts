@@ -21,7 +21,7 @@ export function normalizeFinancialCycleStartDay(startDay: number) {
 
 export function getFinancialCycleEndDay(startDay: number) {
   const safeStartDay = normalizeFinancialCycleStartDay(startDay);
-  return safeStartDay === 1 ? 31 : safeStartDay - 1;
+  return safeStartDay === 1 ? 31 : safeStartDay;
 }
 
 export function getFinancialCycleRange(reference: Date, startDay: number): DateRange {
@@ -37,7 +37,7 @@ export function getFinancialCycleRange(reference: Date, startDay: number): DateR
     12,
   );
   const to = new Date(nextCycleStart);
-  to.setDate(to.getDate() - 1);
+  if (safeDay === 1) to.setDate(to.getDate() - 1);
   return { from: getLocalDateKey(from), to: getLocalDateKey(to) };
 }
 
