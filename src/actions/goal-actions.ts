@@ -20,6 +20,7 @@ import type {
 } from "@/lib/finance/goal-types";
 import { applyGoalProgressAdjustment } from "@/lib/finance/goals";
 import { consumeWorkspaceActionRateLimit } from "@/lib/server/action-rate-limit";
+import { fetchLinkMetadata } from "@/lib/server/link-metadata";
 import {
   getAuthenticatedUser,
   getValidatedActiveWorkspace,
@@ -431,7 +432,24 @@ export async function addFinancialGoalMilestone(
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0].message };
   }
+  const amountCents = Math.round(parsed.data.amount * 100);
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+    return { success: false, error: "O valor informado é inválido." };
+  }
   const goalRef = context.workspaceRef.collection("goals").doc(goalId);
+  try {
+    const goalSnapshot = await goalRef.get();
+    if (!goalSnapshot.exists) {
+      return { success: false, error: "Meta não encontrada." };
+    }
+    if (goalSnapshot.data()?.kind !== "checklist") {
+      return { success: false, error: "Esta meta não usa etapas." };
+    }
+  } catch (caught) {
+    console.error("validate_goal_for_milestone_failed", caught);
+    return { success: false, error: "Não foi possível adicionar a etapa." };
+  }
+  const linkMetadata = await fetchLinkMetadata(parsed.data.link);
   const milestoneId = goalRef.collection("progressEntries").doc().id;
   try {
     await adminDb.runTransaction(async (transaction) => {
@@ -443,7 +461,16 @@ export async function addFinancialGoalMilestone(
       if (milestones.length >= 12) throw new Error("milestone_limit");
       const nextMilestones = [
         ...milestones,
-        { id: milestoneId, label: parsed.data.label, completed: false },
+        {
+          id: milestoneId,
+          label: parsed.data.label,
+          amountCents,
+          link: parsed.data.link,
+          linkTitle: linkMetadata.title,
+          imageUrl: linkMetadata.imageUrl,
+          siteName: linkMetadata.siteName,
+          completed: false,
+        },
       ];
       const changes = {
         milestones: nextMilestones,
@@ -470,6 +497,155 @@ export async function addFinancialGoalMilestone(
       return { success: false, error: "Esta meta já possui o limite de 12 etapas." };
     }
     return { success: false, error: "Não foi possível adicionar a etapa." };
+  }
+}
+
+export async function updateFinancialGoalMilestone(
+  rawGoalId: unknown,
+  rawMilestoneId: unknown,
+  rawData: unknown,
+  rawWorkspaceId: unknown,
+) {
+  const context = await getGoalContext();
+  if (!context) return await handleAuthFailure();
+  const error = await validateGoalMutation(
+    context,
+    rawGoalId,
+    rawWorkspaceId,
+  );
+  if (error) return error;
+  const goalId = FinancialGoalIdSchema.parse(rawGoalId);
+  const milestoneId = FinancialGoalIdSchema.safeParse(rawMilestoneId);
+  if (!milestoneId.success) {
+    return { success: false, error: "Etapa inválida." };
+  }
+  const parsed = FinancialGoalMilestoneSchema.safeParse(rawData);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0].message };
+  }
+  const amountCents = Math.round(parsed.data.amount * 100);
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+    return { success: false, error: "O valor informado é inválido." };
+  }
+
+  const goalRef = context.workspaceRef.collection("goals").doc(goalId);
+  try {
+    const goalSnapshot = await goalRef.get();
+    const goalData = goalSnapshot.data();
+    if (!goalSnapshot.exists) {
+      return { success: false, error: "Meta não encontrada." };
+    }
+    if (goalData?.kind !== "checklist") {
+      return { success: false, error: "Esta meta não usa etapas." };
+    }
+    if (!toMilestones(goalData.milestones).some((item) => item.id === milestoneId.data)) {
+      return { success: false, error: "Etapa não encontrada." };
+    }
+  } catch (caught) {
+    console.error("validate_goal_milestone_update_failed", caught);
+    return { success: false, error: "Não foi possível atualizar a etapa." };
+  }
+
+  const linkMetadata = await fetchLinkMetadata(parsed.data.link);
+  try {
+    await adminDb.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(goalRef);
+      if (!snapshot.exists) throw new Error("goal_not_found");
+      const before = snapshot.data() || {};
+      if (before.kind !== "checklist") throw new Error("wrong_goal_kind");
+      const milestones = toMilestones(before.milestones);
+      if (!milestones.some((item) => item.id === milestoneId.data)) {
+        throw new Error("milestone_not_found");
+      }
+      const changes = {
+        milestones: milestones.map((item) =>
+          item.id === milestoneId.data
+            ? {
+                ...item,
+                label: parsed.data.label,
+                amountCents,
+                link: parsed.data.link,
+                linkTitle: linkMetadata.title,
+                imageUrl: linkMetadata.imageUrl,
+                siteName: linkMetadata.siteName,
+              }
+            : item,
+        ),
+        updatedAt: new Date(),
+        updatedBy: context.user.uid,
+      };
+      transaction.update(goalRef, changes);
+      transaction.set(
+        context.workspaceRef.collection("auditLogs").doc(),
+        buildEntityAuditRecord({
+          action: "updated",
+          entityType: "goal",
+          entityId: goalRef.id,
+          user: context.user,
+          before,
+          after: { ...before, ...changes },
+        }),
+      );
+    });
+    revalidateGoalPaths();
+    return { success: true };
+  } catch {
+    return { success: false, error: "Não foi possível atualizar a etapa." };
+  }
+}
+
+export async function deleteFinancialGoalMilestone(
+  rawGoalId: unknown,
+  rawMilestoneId: unknown,
+  rawWorkspaceId: unknown,
+) {
+  const context = await getGoalContext();
+  if (!context) return await handleAuthFailure();
+  const error = await validateGoalMutation(
+    context,
+    rawGoalId,
+    rawWorkspaceId,
+  );
+  if (error) return error;
+  const goalId = FinancialGoalIdSchema.parse(rawGoalId);
+  const milestoneId = FinancialGoalIdSchema.safeParse(rawMilestoneId);
+  if (!milestoneId.success) {
+    return { success: false, error: "Etapa inválida." };
+  }
+
+  const goalRef = context.workspaceRef.collection("goals").doc(goalId);
+  try {
+    await adminDb.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(goalRef);
+      if (!snapshot.exists) throw new Error("goal_not_found");
+      const before = snapshot.data() || {};
+      if (before.kind !== "checklist") throw new Error("wrong_goal_kind");
+      const milestones = toMilestones(before.milestones);
+      if (!milestones.some((item) => item.id === milestoneId.data)) {
+        throw new Error("milestone_not_found");
+      }
+      const changes = {
+        milestones: milestones.filter((item) => item.id !== milestoneId.data),
+        updatedAt: new Date(),
+        updatedBy: context.user.uid,
+      };
+      transaction.update(goalRef, changes);
+      transaction.set(
+        context.workspaceRef.collection("auditLogs").doc(),
+        buildEntityAuditRecord({
+          action: "updated",
+          entityType: "goal",
+          entityId: goalRef.id,
+          user: context.user,
+          before,
+          after: { ...before, ...changes },
+        }),
+      );
+    });
+    revalidateGoalPaths();
+    return { success: true };
+  } catch {
+    return { success: false, error: "Não foi possível excluir a etapa." };
   }
 }
 
@@ -711,10 +887,37 @@ function toMilestones(value: unknown): FinancialGoalMilestone[] {
       {
         id: record.id,
         label: record.label,
+        amountCents:
+          Number.isSafeInteger(record.amountCents) &&
+          Number(record.amountCents) >= 0
+            ? Number(record.amountCents)
+            : null,
+        link: toHttpUrl(record.link),
+        linkTitle: toOptionalText(record.linkTitle, 180),
+        imageUrl: toHttpUrl(record.imageUrl),
+        siteName: toOptionalText(record.siteName, 100),
         completed: record.completed === true,
       },
     ];
   });
+}
+
+function toHttpUrl(value: unknown) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function toOptionalText(value: unknown, maxLength: number) {
+  if (typeof value !== "string") return null;
+  const normalized = value.replace(/\s+/g, " ").trim();
+  return normalized ? normalized.slice(0, maxLength) : null;
 }
 
 function toIsoString(value: unknown) {
