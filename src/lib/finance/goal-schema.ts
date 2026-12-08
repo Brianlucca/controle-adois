@@ -36,6 +36,19 @@ const optionalCount = z.coerce
   .nullable()
   .optional();
 
+const milestoneLink = z
+  .string()
+  .trim()
+  .max(500, "O link da etapa é muito longo.")
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "Informe um link válido começando com http:// ou https://.");
+
 export const FinancialGoalIdSchema = z
   .string()
   .trim()
@@ -65,6 +78,12 @@ export const FinancialGoalCountAdjustmentSchema = z.object({
 
 export const FinancialGoalMilestoneSchema = z.object({
   label: z.string().trim().min(2, "Descreva a nova etapa.").max(80),
+  amount: z.coerce
+    .number()
+    .finite()
+    .positive("Informe o valor da etapa.")
+    .max(1_000_000_000, "O valor informado é muito alto."),
+  link: milestoneLink,
 });
 
 export const FinancialGoalSchema = z
@@ -87,6 +106,11 @@ export const FinancialGoalSchema = z
         z.object({
           id: z.string().trim().min(1).max(40),
           label: z.string().trim().min(2, "Descreva cada etapa.").max(80),
+          amountCents: z.number().int().min(0).max(100_000_000_000).nullish(),
+          link: milestoneLink.nullish(),
+          linkTitle: z.string().trim().max(180).nullish(),
+          imageUrl: milestoneLink.nullish(),
+          siteName: z.string().trim().max(100).nullish(),
           completed: z.boolean(),
         }),
       )
