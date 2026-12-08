@@ -2,6 +2,7 @@ import type {
   FinancialGoal,
   FinancialGoalProgress,
 } from "@/lib/finance/goal-types";
+import type { DateRange, Transaction } from "@/lib/types";
 
 export interface GoalContributionInput {
   targetAmount: number;
@@ -14,6 +15,38 @@ export interface GoalContributionPlan {
   remainingAmount: number;
   monthsRemaining: number;
   monthlyAmount: number;
+}
+
+export interface GoalFundingCycleTotals {
+  incomeCents: number;
+  expenseCents: number;
+  marginCents: number;
+}
+
+export interface GoalFundingRequirement {
+  goalId: string;
+  goalName: string;
+  targetDate: string;
+  remainingCents: number;
+  monthlyNeedCents: number;
+}
+
+export interface GoalFundingGuidance {
+  availableBalanceCents: number;
+  projectedBalanceCents: number;
+  cycleMarginCents: number;
+  monthlyNeedCents: number;
+  suggestedContributionCents: number;
+  priorityGoal: GoalFundingRequirement | null;
+  requirements: GoalFundingRequirement[];
+}
+
+export interface GoalExpenseImpact {
+  projectedBalanceAfterCents: number;
+  cycleMarginAfterCents: number;
+  suggestedContributionAfterCents: number;
+  contributionReductionCents: number;
+  status: "healthy" | "attention" | "critical";
 }
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -164,6 +197,156 @@ export function calculateFinancialGoalsOverview(
     attention,
     averageProgress,
   };
+}
+
+export function calculateGoalFundingCycleTotals(
+  transactions: Transaction[],
+  cycle: DateRange,
+): GoalFundingCycleTotals {
+  let incomeCents = 0;
+  let expenseCents = 0;
+
+  for (const transaction of transactions) {
+    if (
+      transaction.deletedAt ||
+      !transaction.dueDate ||
+      transaction.dueDate < cycle.from ||
+      transaction.dueDate > cycle.to ||
+      transaction.category === "Investimento"
+    ) {
+      continue;
+    }
+    const amountCents = Math.max(0, Math.round((Number(transaction.amount) || 0) * 100));
+    if (transaction.type === "income") incomeCents += amountCents;
+    if (transaction.type === "expense") expenseCents += amountCents;
+  }
+
+  return {
+    incomeCents,
+    expenseCents,
+    marginCents: incomeCents - expenseCents,
+  };
+}
+
+export function calculateGoalFundingGuidance(
+  goals: FinancialGoalProgress[],
+  input: {
+    todayKey: string;
+    availableBalanceCents: number;
+    projectedBalanceCents: number;
+    cycleMarginCents: number;
+  },
+): GoalFundingGuidance {
+  const requirements = goals
+    .flatMap((progress): GoalFundingRequirement[] => {
+      if (
+        progress.status === "completed" ||
+        progress.status === "overdue" ||
+        progress.goal.kind === "consistency"
+      ) {
+        return [];
+      }
+
+      const remainingCents =
+        progress.goal.kind === "amount"
+          ? progress.remainingUnits
+          : progress.goal.milestones.reduce(
+              (total, milestone) =>
+                milestone.completed
+                  ? total
+                  : total + (milestone.amountCents || 0),
+              0,
+            );
+      if (remainingCents <= 0) return [];
+
+      const monthlyNeedCents = Math.ceil(
+        remainingCents /
+          Math.max(1, monthsBetween(input.todayKey, progress.goal.targetDate)),
+      );
+      return [{
+        goalId: progress.goal.id,
+        goalName: progress.goal.name,
+        targetDate: progress.goal.targetDate,
+        remainingCents,
+        monthlyNeedCents:
+          progress.goal.kind === "amount"
+            ? progress.monthlyAmountCents
+            : monthlyNeedCents,
+      }];
+    })
+    .sort((left, right) => left.targetDate.localeCompare(right.targetDate));
+
+  const monthlyNeedCents = requirements.reduce(
+    (total, requirement) => total + requirement.monthlyNeedCents,
+    0,
+  );
+  const suggestedContributionCents = calculateSuggestedContribution(
+    monthlyNeedCents,
+    input.projectedBalanceCents,
+    input.cycleMarginCents,
+  );
+
+  return {
+    availableBalanceCents: Math.round(input.availableBalanceCents),
+    projectedBalanceCents: Math.round(input.projectedBalanceCents),
+    cycleMarginCents: Math.round(input.cycleMarginCents),
+    monthlyNeedCents,
+    suggestedContributionCents,
+    priorityGoal: requirements[0] || null,
+    requirements,
+  };
+}
+
+export function calculateGoalExpenseImpact(
+  guidance: GoalFundingGuidance,
+  expenseCents: number,
+): GoalExpenseImpact {
+  const normalizedExpenseCents = Math.max(0, Math.round(expenseCents));
+  const projectedBalanceAfterCents =
+    guidance.projectedBalanceCents - normalizedExpenseCents;
+  const cycleMarginAfterCents = guidance.cycleMarginCents - normalizedExpenseCents;
+  const suggestedContributionAfterCents = calculateSuggestedContribution(
+    guidance.monthlyNeedCents,
+    projectedBalanceAfterCents,
+    cycleMarginAfterCents,
+  );
+  const contributionReductionCents = Math.max(
+    0,
+    guidance.suggestedContributionCents - suggestedContributionAfterCents,
+  );
+  const status =
+    projectedBalanceAfterCents < 0
+      ? "critical"
+      : suggestedContributionAfterCents < guidance.monthlyNeedCents
+        ? "attention"
+        : "healthy";
+
+  return {
+    projectedBalanceAfterCents,
+    cycleMarginAfterCents,
+    suggestedContributionAfterCents,
+    contributionReductionCents,
+    status,
+  };
+}
+
+function calculateSuggestedContribution(
+  monthlyNeedCents: number,
+  projectedBalanceCents: number,
+  cycleMarginCents: number,
+) {
+  if (monthlyNeedCents <= 0) return 0;
+  const conservativeCycleShareCents = Math.floor(
+    Math.max(0, cycleMarginCents) * 0.5,
+  );
+  return Math.max(
+    0,
+    Math.min(
+      monthlyNeedCents,
+      Math.max(0, Math.round(projectedBalanceCents)),
+      conservativeCycleShareCents,
+    ),
+  );
 }
 
 function monthsBetween(from: string, to: string) {
