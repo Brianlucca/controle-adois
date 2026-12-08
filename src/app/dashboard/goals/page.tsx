@@ -11,6 +11,7 @@ import {
   CalendarDays,
   CarFront,
   CheckCircle2,
+  CircleHelp,
   Coins,
   Dumbbell,
   Flag,
@@ -540,6 +541,7 @@ function GoalFundingInsight({
   loading: boolean;
   displayMoney: (cents: number) => string;
 }) {
+  const [legendOpen, setLegendOpen] = useState(false);
   const hasFundingGoals = guidance.monthlyNeedCents > 0;
   const hasSuggestion = guidance.suggestedContributionCents > 0;
   const projectionIsTight = guidance.projectedBalanceCents <= 0;
@@ -576,36 +578,77 @@ function GoalFundingInsight({
                 para <strong>{guidance.priorityGoal?.goalName || "as metas"}</strong> sem deixar a projeção negativa.
               </p>
               <p className="mt-2 text-xs leading-5 text-[#748096]">
-                Sugestão informativa: usa até 50% da sobra projetada do ciclo, limitada pelo ritmo mensal e pelo saldo projetado.
+                Sugestão informativa: usa até 50% do resultado positivo do ciclo, limitada pelo valor necessário para as metas e pelo saldo que deve restar após as contas.
               </p>
             </div>
           ) : (
             <div className={`mt-5 rounded-2xl border p-4 ${projectionIsTight ? "border-[#f0d3cf] bg-[#fff8f6]" : "border-[#eadfbd] bg-[#fffbef]"}`}>
               <p className="text-sm leading-6 text-[#536176]">
-                As metas pedem cerca de <strong>{displayMoney(guidance.monthlyNeedCents)}/mês</strong>, mas os compromissos cadastrados ainda não deixam uma margem conservadora neste ciclo. Revise despesas ou ajuste os prazos antes de direcionar dinheiro.
+                As metas pedem cerca de <strong>{displayMoney(guidance.monthlyNeedCents)}/mês</strong>, mas o resultado deste ciclo ainda não permite uma sugestão conservadora. Revise despesas ou ajuste os prazos antes de direcionar dinheiro.
               </p>
             </div>
           )}
         </div>
 
         <div className="border-t border-[#e1e7f0] bg-[#f8faff] p-5 sm:p-6 lg:border-l lg:border-t-0">
+          <div className="mb-3 flex justify-end">
+            <button
+              type="button"
+              aria-expanded={legendOpen}
+              aria-controls="goal-funding-legend"
+              onClick={() => setLegendOpen((open) => !open)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6deeb] bg-white px-2.5 py-1.5 text-xs font-extrabold text-[#536176] transition hover:border-[#b9c8dd] hover:text-[#315fcf]"
+            >
+              <CircleHelp size={14} />
+              {legendOpen ? "Fechar legenda" : "Entender os valores"}
+            </button>
+          </div>
+
+          {legendOpen && (
+            <div
+              id="goal-funding-legend"
+              className="mb-3 space-y-2 rounded-xl border border-[#d9e2f1] bg-white p-3 text-xs leading-5 text-[#65738a]"
+            >
+              <LegendItem
+                term="Saldo nas contas"
+                description="Quanto existe agora nas contas líquidas ativas do casal. Contas de investimento não entram aqui."
+              />
+              <LegendItem
+                term="Saldo após contas"
+                description="O que deve sobrar do saldo atual depois de somar entradas pendentes e descontar contas pendentes até o fim do ciclo."
+              />
+              <LegendItem
+                term="Resultado do ciclo"
+                description="Entradas do ciclo menos gastos do ciclo. Não inclui o saldo trazido de antes; por isso pode ficar negativo mesmo quando ainda há dinheiro nas contas."
+              />
+              <LegendItem
+                term="Necessário para metas"
+                description="Valor mensal estimado para cumprir as metas de valor e as etapas dentro dos prazos cadastrados."
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <FundingMetric
-              label="Saldo disponível"
+              label="Saldo nas contas"
+              hint="Valor atual"
               value={displayMoney(guidance.availableBalanceCents)}
             />
             <FundingMetric
-              label="Após compromissos"
+              label="Saldo após contas"
+              hint="O que deve sobrar"
               value={displayMoney(guidance.projectedBalanceCents)}
               alert={guidance.projectedBalanceCents < 0}
             />
             <FundingMetric
-              label="Sobra do ciclo"
+              label="Resultado do ciclo"
+              hint="Entradas menos gastos"
               value={displayMoney(guidance.cycleMarginCents)}
               alert={guidance.cycleMarginCents < 0}
             />
             <FundingMetric
-              label="Ritmo das metas"
+              label="Necessário para metas"
+              hint="Estimativa mensal"
               value={`${displayMoney(guidance.monthlyNeedCents)}/mês`}
             />
           </div>
@@ -623,20 +666,31 @@ function GoalFundingInsight({
 
 function FundingMetric({
   label,
+  hint,
   value,
   alert = false,
 }: {
   label: string;
+  hint: string;
   value: string;
   alert?: boolean;
 }) {
   return (
     <div className="rounded-xl border border-[#e0e6ef] bg-white p-3">
       <p className="text-xs font-bold text-[#748096]">{label}</p>
+      <p className="mt-0.5 text-[11px] text-[#9aa5b4]">{hint}</p>
       <p className={`mt-1.5 text-sm font-black ${alert ? "text-[#b95045]" : "text-[#102540]"}`}>
         {value}
       </p>
     </div>
+  );
+}
+
+function LegendItem({ term, description }: { term: string; description: string }) {
+  return (
+    <p>
+      <strong className="text-[#33445c]">{term}:</strong> {description}
+    </p>
   );
 }
 
