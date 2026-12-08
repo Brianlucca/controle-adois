@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { FinancialGoalSchema } from "./goal-schema";
+import {
+  FinancialGoalMilestoneSchema,
+  FinancialGoalSchema,
+} from "./goal-schema";
 
 const base = {
   name: "Nossa viagem",
@@ -29,6 +32,30 @@ describe("financial goal schema", () => {
       milestones: [],
     });
     expect(result.success).toBe(true);
+  });
+
+  it("accepts a checklist step with name, amount and link", () => {
+    const result = FinancialGoalMilestoneSchema.parse({
+      label: "Placa de vídeo",
+      amount: 3_499.9,
+      link: "https://example.com/placa-de-video",
+    });
+
+    expect(result).toMatchObject({
+      label: "Placa de vídeo",
+      amount: 3_499.9,
+      link: "https://example.com/placa-de-video",
+    });
+  });
+
+  it("rejects a checklist step without a valid web link", () => {
+    const result = FinancialGoalMilestoneSchema.safeParse({
+      label: "Monitor",
+      amount: 1_500,
+      link: "javascript:alert(1)",
+    });
+
+    expect(result.success).toBe(false);
   });
 
   it("requires an owner for an individual goal", () => {
