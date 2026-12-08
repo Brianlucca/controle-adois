@@ -1,29 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Check,
+  ExternalLink,
   History,
   Loader2,
   Minus,
+  Pencil,
   Plus,
   RotateCcw,
+  Trash2,
   X,
 } from "lucide-react";
 import {
   addFinancialGoalMilestone,
   adjustFinancialGoalAmount,
   adjustFinancialGoalConsistency,
+  deleteFinancialGoalMilestone,
   getFinancialGoalProgressEntries,
   setFinancialGoalMilestoneCompleted,
+  updateFinancialGoalMilestone,
 } from "@/actions/goal-actions";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
+import { useAppFeedback } from "@/components/ui/app-feedback-provider";
 import type {
   FinancialGoal,
+  FinancialGoalMilestone,
   FinancialGoalProgressEntry,
 } from "@/lib/finance/goal-types";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -41,9 +49,9 @@ export function GoalProgressModal({
   onClose: () => void;
   onChanged: () => Promise<void>;
 }) {
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-end justify-center bg-[#102540]/30 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+      className="fixed inset-0 z-[220] flex min-h-dvh w-screen items-end justify-center bg-[#0b1628]/55 p-0 backdrop-blur-[3px] sm:items-center sm:p-5"
       role="presentation"
       onMouseDown={(event) => {
         if (event.currentTarget === event.target) onClose();
@@ -61,6 +69,11 @@ export function GoalProgressModal({
             <h2 id="goal-progress-title" className="mt-1 truncate text-xl font-black text-[#102540]">
               {goal.name}
             </h2>
+            {goal.description && (
+              <p className="mt-1 text-sm leading-5 text-[#65738a]">
+                {goal.description}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -84,6 +97,7 @@ export function GoalProgressModal({
           <ChecklistProgress
             goal={goal}
             workspaceId={workspaceId}
+            hideValues={hideValues}
             onChanged={onChanged}
           />
         )}
@@ -97,6 +111,8 @@ export function GoalProgressModal({
       </section>
     </div>
   );
+
+  return typeof document === "undefined" ? null : createPortal(modal, document.body);
 }
 
 function AmountProgress({
@@ -252,13 +268,23 @@ function AmountProgress({
 function ChecklistProgress({
   goal,
   workspaceId,
+  hideValues,
   onChanged,
 }: {
   goal: FinancialGoal;
   workspaceId: string;
+  hideValues: boolean;
   onChanged: () => Promise<void>;
 }) {
+  const { confirm } = useAppFeedback();
   const [newStep, setNewStep] = useState("");
+  const [newStepAmount, setNewStepAmount] = useState("");
+  const [newStepLink, setNewStepLink] = useState("");
+  const [showAddForm, setShowAddForm] = useState(goal.milestones.length === 0);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editLink, setEditLink] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
@@ -287,7 +313,11 @@ function ChecklistProgress({
     setAdding(true);
     const result = await addFinancialGoalMilestone(
       goal.id,
-      { label: newStep },
+      {
+        label: newStep,
+        amount: Number(newStepAmount || 0),
+        link: newStepLink,
+      },
       workspaceId,
     );
     setAdding(false);
@@ -296,36 +326,226 @@ function ChecklistProgress({
       return;
     }
     setNewStep("");
+    setNewStepAmount("");
+    setNewStepLink("");
+    setShowAddForm(false);
     await onChanged();
   }
+
+  function cancelAdding() {
+    setNewStep("");
+    setNewStepAmount("");
+    setNewStepLink("");
+    setError("");
+    setShowAddForm(false);
+  }
+
+  function startEditing(milestone: FinancialGoalMilestone) {
+    cancelAdding();
+    setEditingId(milestone.id);
+    setEditName(milestone.label);
+    setEditAmount(
+      milestone.amountCents === null
+        ? ""
+        : (milestone.amountCents / 100).toFixed(2),
+    );
+    setEditLink(milestone.link || "");
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setEditName("");
+    setEditAmount("");
+    setEditLink("");
+  }
+
+  function openAdding() {
+    cancelEditing();
+    setError("");
+    setShowAddForm(true);
+  }
+
+  async function update(event: React.FormEvent, milestoneId: string) {
+    event.preventDefault();
+    setError("");
+    setBusyId(milestoneId);
+    const result = await updateFinancialGoalMilestone(
+      goal.id,
+      milestoneId,
+      {
+        label: editName,
+        amount: Number(editAmount || 0),
+        link: editLink,
+      },
+      workspaceId,
+    );
+    setBusyId(null);
+    if (!result.success) {
+      setError(("error" in result && result.error) || "Não foi possível atualizar a etapa.");
+      return;
+    }
+    cancelEditing();
+    await onChanged();
+  }
+
+  async function remove(milestone: FinancialGoalMilestone) {
+    const confirmed = await confirm({
+      title: "Excluir esta etapa?",
+      description: `A etapa “${milestone.label}” será removida da meta. Essa ação não altera contas ou movimentações.`,
+      confirmLabel: "Excluir etapa",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+
+    setError("");
+    setBusyId(milestone.id);
+    const result = await deleteFinancialGoalMilestone(
+      goal.id,
+      milestone.id,
+      workspaceId,
+    );
+    setBusyId(null);
+    if (!result.success) {
+      setError(("error" in result && result.error) || "Não foi possível excluir a etapa.");
+      return;
+    }
+    if (editingId === milestone.id) cancelEditing();
+    await onChanged();
+  }
+
+  const plannedAmountCents = goal.milestones.reduce(
+    (total, milestone) => total + (milestone.amountCents || 0),
+    0,
+  );
 
   return (
     <div className="space-y-5 p-5 sm:p-6">
       <div className="rounded-2xl bg-[#f1f5ff] p-4">
-        <p className="text-sm font-extrabold text-[#315fcf]">{completed} de {goal.milestones.length} etapas concluídas</p>
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-extrabold text-[#315fcf]">{completed} de {goal.milestones.length} etapas concluídas</p>
+          <p className="text-sm font-bold text-[#536176]">
+            Total planejado: {hideValues ? "••••••" : formatCurrency(plannedAmountCents / 100)}
+          </p>
+        </div>
         <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white">
           <div className="h-full rounded-full bg-[#3767e8]" style={{ width: `${goal.milestones.length ? (completed / goal.milestones.length) * 100 : 0}%` }} />
         </div>
       </div>
 
       <div className="space-y-2">
-        {goal.milestones.length ? goal.milestones.map((milestone) => (
-          <div key={milestone.id} className="flex items-center gap-3 rounded-2xl border border-[#e0e5ed] p-3">
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${milestone.completed ? "bg-[#e5f6ef] text-[#177b63]" : "bg-[#f1f4f8] text-[#9aa5b4]"}`}>
-              {milestone.completed ? <Check size={18} /> : <span className="h-2.5 w-2.5 rounded-full border-2 border-current" />}
-            </span>
-            <span className={`min-w-0 flex-1 text-sm font-bold ${milestone.completed ? "text-[#8b95a3] line-through" : "text-[#102540]"}`}>{milestone.label}</span>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busyId === milestone.id}
-              onClick={() => void toggle(milestone.id, !milestone.completed)}
-              className={milestone.completed ? "text-[#65738a]" : "border-[#b9caff] bg-[#eef3ff] text-[#315fcf]"}
+        {goal.milestones.length ? goal.milestones.map((milestone) =>
+          editingId === milestone.id ? (
+            <form
+              key={milestone.id}
+              onSubmit={(event) => void update(event, milestone.id)}
+              className="rounded-2xl border border-[#b9caff] bg-[#f7faff] p-4"
             >
-              {busyId === milestone.id ? <Loader2 size={15} className="animate-spin" /> : milestone.completed ? <><RotateCcw size={15} className="mr-2" /> Desfazer</> : <><Check size={15} className="mr-2" /> Concluir</>}
-            </Button>
-          </div>
-        )) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-2">
+                  <span className="block text-sm font-bold text-[#536176]">Nome</span>
+                  <Input required maxLength={80} value={editName} onChange={(event) => setEditName(event.target.value)} className="h-11 bg-white" />
+                </label>
+                <label className="space-y-2">
+                  <span className="block text-sm font-bold text-[#536176]">Valor</span>
+                  <CurrencyInput required value={editAmount} onValueChange={setEditAmount} placeholder="0,00" className="h-11 bg-white font-mono font-bold" />
+                </label>
+                <label className="space-y-2 sm:col-span-2">
+                  <span className="block text-sm font-bold text-[#536176]">Link</span>
+                  <Input required type="url" maxLength={500} value={editLink} onChange={(event) => setEditLink(event.target.value)} className="h-11 bg-white" />
+                </label>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-[#748096]">
+                Ao salvar, a imagem e os metadados do link serão atualizados.
+              </p>
+              <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button type="button" variant="outline" onClick={cancelEditing} disabled={busyId === milestone.id}>
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={busyId === milestone.id || Number(editAmount || 0) <= 0} className="bg-[#3767e8] text-white hover:bg-[#2854cf]">
+                  {busyId === milestone.id && <Loader2 size={15} className="mr-2 animate-spin" />}
+                  Salvar etapa
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div key={milestone.id} className="flex flex-col gap-3 rounded-2xl border border-[#e0e5ed] p-3 sm:flex-row sm:items-center">
+              {milestone.imageUrl ? (
+                <span
+                  role="img"
+                  aria-label={milestone.linkTitle || milestone.label}
+                  className="relative h-16 w-16 shrink-0 rounded-xl border border-[#e0e5ed] bg-white bg-cover bg-center"
+                  style={{ backgroundImage: `url(${JSON.stringify(milestone.imageUrl)})` }}
+                >
+                  {milestone.completed && (
+                    <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-[#25947f] text-white">
+                      <Check size={13} />
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${milestone.completed ? "bg-[#e5f6ef] text-[#177b63]" : "bg-[#f1f4f8] text-[#9aa5b4]"}`}>
+                  {milestone.completed ? <Check size={18} /> : <span className="h-2.5 w-2.5 rounded-full border-2 border-current" />}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className={`text-sm font-bold ${milestone.completed ? "text-[#8b95a3] line-through" : "text-[#102540]"}`}>{milestone.label}</p>
+                {milestone.linkTitle && milestone.linkTitle !== milestone.label && (
+                  <p className="mt-0.5 truncate text-sm text-[#748096]" title={milestone.linkTitle}>
+                    {milestone.linkTitle}
+                  </p>
+                )}
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  {milestone.amountCents !== null && (
+                    <span className="font-extrabold text-[#536176]">
+                      {hideValues ? "••••••" : formatCurrency(milestone.amountCents / 100)}
+                    </span>
+                  )}
+                  {milestone.link && (
+                    <a
+                      href={milestone.link}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="inline-flex items-center gap-1 font-bold text-[#315fcf] hover:underline"
+                    >
+                      {milestone.siteName || "Abrir link"} <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busyId === milestone.id}
+                  onClick={() => startEditing(milestone)}
+                  aria-label={`Editar ${milestone.label}`}
+                  className="px-3 text-[#536176]"
+                >
+                  <Pencil size={15} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busyId === milestone.id}
+                  onClick={() => void remove(milestone)}
+                  aria-label={`Excluir ${milestone.label}`}
+                  className="px-3 text-[#b95045] hover:bg-[#fff0ed] hover:text-[#a33f36]"
+                >
+                  <Trash2 size={15} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busyId === milestone.id}
+                  onClick={() => void toggle(milestone.id, !milestone.completed)}
+                  className={milestone.completed ? "text-[#65738a]" : "border-[#b9caff] bg-[#eef3ff] text-[#315fcf]"}
+                >
+                  {busyId === milestone.id ? <Loader2 size={15} className="animate-spin" /> : milestone.completed ? <><RotateCcw size={15} className="mr-2" /> Desfazer</> : <><Check size={15} className="mr-2" /> Concluir</>}
+                </Button>
+              </div>
+            </div>
+          ),
+        ) : (
           <div className="rounded-2xl border border-dashed border-[#cbd5e4] px-5 py-8 text-center">
             <p className="text-sm font-bold text-[#536176]">Nenhuma etapa criada.</p>
             <p className="mt-1 text-sm text-[#748096]">Adicione abaixo o primeiro passo dessa conquista.</p>
@@ -333,17 +553,58 @@ function ChecklistProgress({
         )}
       </div>
 
-      <form onSubmit={add} className="rounded-2xl border border-[#dce5f4] bg-[#f7faff] p-4">
-        <label className="space-y-2">
-          <span className="block text-sm font-extrabold text-[#46566d]">Criar nova etapa</span>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input required maxLength={80} value={newStep} onChange={(event) => setNewStep(event.target.value)} placeholder="Ex.: Pesquisar documentação" className="h-11 bg-white" />
-            <Button type="submit" disabled={adding || goal.milestones.length >= 12} className="shrink-0 bg-[#3767e8] text-white hover:bg-[#2854cf]">
-              {adding ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Plus size={16} className="mr-2" />} Adicionar etapa
-            </Button>
+      {showAddForm ? (
+        <form onSubmit={add} className="rounded-2xl border border-[#dce5f4] bg-white p-3.5 shadow-[0_8px_24px_-22px_rgba(16,37,64,.45)]">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-extrabold text-[#46566d]">Nova etapa</p>
+            <button
+              type="button"
+              onClick={cancelAdding}
+              aria-label="Fechar formulário de nova etapa"
+              className="grid h-8 w-8 place-items-center rounded-lg text-[#748096] hover:bg-[#f1f4f8]"
+            >
+              <X size={16} />
+            </button>
           </div>
-        </label>
-      </form>
+          <div className="mt-2.5 grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_170px]">
+            <label className="space-y-1.5">
+              <span className="block text-xs font-bold text-[#65738a]">Nome</span>
+              <Input autoFocus required maxLength={80} value={newStep} onChange={(event) => setNewStep(event.target.value)} placeholder="Ex.: Placa de vídeo" className="h-10 bg-white" />
+            </label>
+            <label className="space-y-1.5">
+              <span className="block text-xs font-bold text-[#65738a]">Valor</span>
+              <CurrencyInput required value={newStepAmount} onValueChange={setNewStepAmount} placeholder="0,00" className="h-10 bg-white font-mono font-bold" />
+            </label>
+            <label className="space-y-1.5 sm:col-span-2">
+              <span className="block text-xs font-bold text-[#65738a]">Link</span>
+              <Input required type="url" maxLength={500} value={newStepLink} onChange={(event) => setNewStepLink(event.target.value)} placeholder="https://loja.com/produto" className="h-10 bg-white" />
+            </label>
+          </div>
+          <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-4 text-[#8792a4]">
+              A imagem do produto será carregada pelo link.
+            </p>
+            <div className="flex gap-2 sm:shrink-0">
+              <Button type="button" variant="outline" onClick={cancelAdding} disabled={adding} className="h-9 flex-1 sm:flex-none">
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={adding || goal.milestones.length >= 12 || Number(newStepAmount || 0) <= 0} className="h-9 flex-1 bg-[#3767e8] text-white hover:bg-[#2854cf] sm:flex-none">
+                {adding ? <Loader2 size={15} className="mr-2 animate-spin" /> : <Plus size={15} className="mr-2" />} Adicionar
+              </Button>
+            </div>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          onClick={openAdding}
+          disabled={goal.milestones.length >= 12}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#bdc9da] bg-white px-4 py-2.5 text-sm font-extrabold text-[#536176] transition hover:border-[#9fb3d6] hover:bg-[#f8faff] hover:text-[#315fcf] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Plus size={16} />
+          {goal.milestones.length >= 12 ? "Limite de etapas atingido" : "Adicionar nova etapa"}
+        </button>
+      )}
       {error && <p role="alert" className="rounded-xl bg-[#fff0ef] px-4 py-3 text-sm text-[#b84e45]">{error}</p>}
     </div>
   );
