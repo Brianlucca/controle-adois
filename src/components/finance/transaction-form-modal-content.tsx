@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   CircleDollarSign,
@@ -20,6 +21,7 @@ import {
   Repeat2,
   Save,
   Scale,
+  Target,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -40,6 +42,10 @@ import {
   getFinancialAccountOwnerLabel,
 } from "@/lib/finance/account-labels";
 import { TransactionFormData, TransactionStatus } from "@/lib/types";
+import {
+  calculateGoalExpenseImpact,
+  type GoalFundingGuidance,
+} from "@/lib/finance/goals";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface TransactionFormModalContentProps {
@@ -49,6 +55,8 @@ interface TransactionFormModalContentProps {
   participants: WorkspaceParticipant[];
   formData: TransactionFormData;
   isEditing: boolean;
+  goalFundingGuidance: GoalFundingGuidance;
+  hideValues: boolean;
   onFormDataChange: Dispatch<SetStateAction<TransactionFormData>>;
   onCancelEdit: () => void;
   onSubmit: (event: FormEvent) => void;
@@ -61,6 +69,8 @@ export function TransactionFormModalContent({
   participants,
   formData,
   isEditing,
+  goalFundingGuidance,
+  hideValues,
   onFormDataChange,
   onCancelEdit,
   onSubmit,
@@ -200,6 +210,17 @@ export function TransactionFormModalContent({
           />
         </label>
       </div>
+
+      {!isEditing &&
+        formData.type === "expense" &&
+        goalFundingGuidance.monthlyNeedCents > 0 && (
+          <GoalExpenseAwareness
+            guidance={goalFundingGuidance}
+            expenseCents={moneyToCents(Number(formData.amount || 0))}
+            hideValues={hideValues}
+            recurrenceCount={formData.isRecurrent ? formData.recurrenceMonths : 1}
+          />
+        )}
 
       {formData.type === "expense" && (
         <div className="flex min-w-0 items-center gap-2 overflow-x-auto rounded-xl border border-[#e2e7ef] bg-[#f8fafd] p-2">
@@ -444,6 +465,80 @@ export function TransactionFormModalContent({
         </Button>
       </div>
     </form>
+  );
+}
+
+function GoalExpenseAwareness({
+  guidance,
+  expenseCents,
+  hideValues,
+  recurrenceCount,
+}: {
+  guidance: GoalFundingGuidance;
+  expenseCents: number;
+  hideValues: boolean;
+  recurrenceCount: number;
+}) {
+  const impact = calculateGoalExpenseImpact(guidance, expenseCents);
+  const displayMoney = (cents: number) =>
+    hideValues ? "••••••" : formatCurrency(cents / 100);
+  const critical = impact.status === "critical";
+
+  let message = (
+    <>
+      Suas metas pedem cerca de <strong>{displayMoney(guidance.monthlyNeedCents)}/mês</strong>. Informe o valor para ver o impacto deste gasto.
+    </>
+  );
+  if (expenseCents > 0 && critical) {
+    message = (
+      <>
+        Este gasto deixaria a projeção do ciclo em <strong>{displayMoney(impact.projectedBalanceAfterCents)}</strong>. Confira os compromissos antes de salvar.
+      </>
+    );
+  } else if (expenseCents > 0 && guidance.suggestedContributionCents <= 0) {
+    message = (
+      <>
+        O ciclo já não possui uma margem conservadora para as metas. Depois deste gasto, a projeção fica em <strong>{displayMoney(impact.projectedBalanceAfterCents)}</strong>.
+      </>
+    );
+  } else if (expenseCents > 0 && impact.contributionReductionCents > 0) {
+    message = (
+      <>
+        Este gasto reduz em <strong>{displayMoney(impact.contributionReductionCents)}</strong> a margem sugerida para as metas. Restariam <strong>{displayMoney(impact.suggestedContributionAfterCents)}</strong> neste ciclo.
+      </>
+    );
+  } else if (expenseCents > 0) {
+    message = (
+      <>
+        Após este gasto, a projeção do ciclo fica em <strong>{displayMoney(impact.projectedBalanceAfterCents)}</strong>. O ritmo das metas continua visível para comparação.
+      </>
+    );
+  }
+
+  return (
+    <aside className={`rounded-xl border p-3 ${critical ? "border-[#efc9c4] bg-[#fff7f5]" : "border-[#d4def4] bg-[#f7f9ff]"}`}>
+      <div className="flex items-start gap-2.5">
+        <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${critical ? "bg-[#ffe9e5] text-[#b95045]" : "bg-[#e9efff] text-[#315fcf]"}`}>
+          {critical ? <AlertTriangle size={16} /> : <Target size={16} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-[#536176]">
+              Impacto nas metas
+            </p>
+            <Link href="/dashboard/goals" className="text-xs font-extrabold text-[#315fcf] hover:underline">
+              Ver metas
+            </Link>
+          </div>
+          <p className="mt-1.5 text-xs leading-5 text-[#65738a]">{message}</p>
+          {recurrenceCount > 1 && expenseCents > 0 && (
+            <p className="mt-1 text-[11px] leading-4 text-[#8792a4]">
+              Recorrência de {recurrenceCount} lançamentos: o cálculo acima considera uma parcela no ciclo atual.
+            </p>
+          )}
+        </div>
+      </div>
+    </aside>
   );
 }
 

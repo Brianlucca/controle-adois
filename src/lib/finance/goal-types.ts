@@ -19,6 +19,11 @@ export type FinancialGoalAccent = (typeof FINANCIAL_GOAL_ACCENTS)[number];
 export interface FinancialGoalMilestone {
   id: string;
   label: string;
+  amountCents: number | null;
+  link: string | null;
+  linkTitle: string | null;
+  imageUrl: string | null;
+  siteName: string | null;
   completed: boolean;
 }
 

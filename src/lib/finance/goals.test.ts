@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   calculateFinancialGoalProgress,
   calculateFinancialGoalsOverview,
+  calculateGoalExpenseImpact,
+  calculateGoalFundingCycleTotals,
+  calculateGoalFundingGuidance,
   calculateGoalContributionPlan,
   applyGoalProgressAdjustment,
 } from "./goals";
 import type { FinancialGoal } from "./goal-types";
+import type { Transaction } from "@/lib/types";
 
 describe("calculateGoalContributionPlan", () => {
   it("distributes the remaining value through the target month", () => {
@@ -98,8 +102,26 @@ describe("calculateFinancialGoalProgress", () => {
         targetAmountCents: null,
         currentAmountCents: null,
         milestones: [
-          { id: "one", label: "Escolher destino", completed: true },
-          { id: "two", label: "Comprar passagens", completed: false },
+          {
+            id: "one",
+            label: "Escolher destino",
+            amountCents: 50_000,
+            link: "https://example.com/destino",
+            linkTitle: "Destinos",
+            imageUrl: "https://example.com/destino.jpg",
+            siteName: "Viagens Exemplo",
+            completed: true,
+          },
+          {
+            id: "two",
+            label: "Comprar passagens",
+            amountCents: 250_000,
+            link: "https://example.com/passagens",
+            linkTitle: "Passagens",
+            imageUrl: "https://example.com/passagens.jpg",
+            siteName: "Viagens Exemplo",
+            completed: false,
+          },
         ],
       },
       "2026-11-30",
@@ -141,5 +163,113 @@ describe("applyGoalProgressAdjustment", () => {
     expect(applyGoalProgressAdjustment(10_000, 2_500, "increase")).toBe(12_500);
     expect(applyGoalProgressAdjustment(10_000, 2_500, "decrease")).toBe(7_500);
     expect(() => applyGoalProgressAdjustment(1_000, 1_001, "decrease")).toThrow();
+  });
+});
+
+describe("goal funding guidance", () => {
+  it("uses the cycle margin conservatively and prioritizes the nearest goal", () => {
+    const amountGoal = calculateFinancialGoalProgress(
+      {
+        ...baseGoal,
+        targetDate: "2027-03-31",
+        targetAmountCents: 180_000,
+        currentAmountCents: 60_000,
+      },
+      "2026-12-07",
+    );
+    const checklistGoal = calculateFinancialGoalProgress(
+      {
+        ...baseGoal,
+        id: "pc",
+        name: "PC gamer",
+        kind: "checklist",
+        targetDate: "2027-06-30",
+        targetAmountCents: null,
+        currentAmountCents: null,
+        milestones: [{
+          id: "gpu",
+          label: "Placa de vídeo",
+          amountCents: 360_000,
+          link: "https://example.com/gpu",
+          linkTitle: null,
+          imageUrl: null,
+          siteName: null,
+          completed: false,
+        }],
+      },
+      "2026-12-07",
+    );
+
+    const guidance = calculateGoalFundingGuidance(
+      [checklistGoal, amountGoal],
+      {
+        todayKey: "2026-12-07",
+        availableBalanceCents: 500_000,
+        projectedBalanceCents: 400_000,
+        cycleMarginCents: 100_000,
+      },
+    );
+
+    expect(guidance.priorityGoal?.goalId).toBe("goal");
+    expect(guidance.monthlyNeedCents).toBe(81_429);
+    expect(guidance.suggestedContributionCents).toBe(50_000);
+  });
+
+  it("shows how a new expense reduces the suggested contribution", () => {
+    const impact = calculateGoalExpenseImpact(
+      {
+        availableBalanceCents: 300_000,
+        projectedBalanceCents: 250_000,
+        cycleMarginCents: 120_000,
+        monthlyNeedCents: 80_000,
+        suggestedContributionCents: 60_000,
+        priorityGoal: null,
+        requirements: [],
+      },
+      40_000,
+    );
+
+    expect(impact).toMatchObject({
+      projectedBalanceAfterCents: 210_000,
+      cycleMarginAfterCents: 80_000,
+      suggestedContributionAfterCents: 40_000,
+      contributionReductionCents: 20_000,
+      status: "attention",
+    });
+  });
+
+  it("calculates the cycle margin without treating investments as spending", () => {
+    const transaction = (
+      id: string,
+      type: "income" | "expense",
+      amount: number,
+      category = "Outros",
+    ): Transaction => ({
+      id,
+      description: id,
+      amount,
+      type,
+      category,
+      status: "pending",
+      dueDate: "2026-12-15",
+      userId: "one",
+      userName: "One",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+
+    expect(
+      calculateGoalFundingCycleTotals(
+        [
+          transaction("salary", "income", 5_000, "Salário"),
+          transaction("rent", "expense", 2_000, "Moradia"),
+          transaction("investment", "expense", 700, "Investimento"),
+        ],
+        { from: "2026-12-01", to: "2026-12-31" },
+      ),
+    ).toEqual({
+      incomeCents: 500_000,
+      expenseCents: 200_000,
+      marginCents: 300_000,
+    });
   });
 });

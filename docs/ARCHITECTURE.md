@@ -218,10 +218,25 @@ auditoria. Os cálculos de progresso, ritmo e resumo permanecem puros em
 Edição de metadados e atualização de progresso são fluxos separados. Metas de
 valor registram entradas e retiradas em um histórico próprio, sempre preservando
 o valor anterior e o posterior. Etapas são adicionadas e concluídas em um modal
-dedicado; desafios de constância recebem acréscimos ou correções de contagem. Cada
+dedicado; cada nova etapa registra nome, valor informativo em centavos e um link
+HTTP(S) de referência. Ao adicionar a etapa, o servidor tenta obter título, site e
+imagem dos metadados Open Graph/Twitter da página, com timeout, limite de resposta,
+redirecionamentos controlados e bloqueio de endereços privados. Falhas nessa prévia
+não impedem o cadastro. Cada etapa pode ser editada ou excluída individualmente;
+editar o link renova os metadados e todas essas alterações ficam na auditoria.
+Etapas legadas sem valor, link ou prévia continuam legíveis.
+Desafios de constância recebem acréscimos ou correções de contagem. Cada
 alteração valida que o progresso não fique negativo e não toca nos saldos bancários.
 Desafios usam somente unidades predefinidas (`dias`, `semanas`, `meses` ou `vezes`),
 evitando textos livres inconsistentes entre o cadastro e os cartões.
+
+A tela de metas cruza o ritmo mensal de metas de valor e o custo das etapas
+pendentes com os saldos materializados e os lançamentos do ciclo. A sugestão de
+aporte é apenas informativa: usa no máximo metade da margem positiva do ciclo e
+ainda é limitada pelo saldo projetado e pela necessidade mensal das metas. O
+cadastro de uma nova despesa mostra como o valor reduziria essa margem antes da
+confirmação. Essa integração nunca reserva dinheiro, cria movimentação, altera
+saldo ou atualiza o progresso de uma meta automaticamente.
 
 As categorias financeiras formam um catálogo por espaço, administrado somente em
 Configurações e consumido pelas telas de Movimentações e Orçamento. A aplicação oferece um

@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowRight,
   Baby,
   Bike,
   BriefcaseBusiness,
@@ -30,6 +32,7 @@ import {
   Plus,
   Repeat2,
   ShoppingBag,
+  Sparkles,
   Smartphone,
   Target,
   Trash2,
@@ -51,6 +54,8 @@ import {
 } from "@/contexts/workspace-context";
 import { useFinance } from "@/hooks/use-finance";
 import { getBahiaDateKey } from "@/lib/finance/date";
+import { summarizeAccountBalances } from "@/lib/finance/account-balances";
+import { calculateFinancialPosition } from "@/lib/finance/financial-position";
 import { FINANCIAL_GOALS_CHANGED_EVENT } from "@/lib/finance/events";
 import type {
   FinancialGoal,
@@ -62,7 +67,10 @@ import type {
 import {
   calculateFinancialGoalProgress,
   calculateFinancialGoalsOverview,
+  calculateGoalFundingCycleTotals,
+  calculateGoalFundingGuidance,
 } from "@/lib/finance/goals";
+import type { GoalFundingGuidance } from "@/lib/finance/goals";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 type GoalFilter = "all" | "shared" | "individual";
@@ -103,7 +111,13 @@ const STATUS_LABEL: Record<FinancialGoalStatus, string> = {
 export default function GoalsPage() {
   const { confirm } = useAppFeedback();
   const { activeWorkspace } = useWorkspace();
-  const { user } = useFinance();
+  const {
+    user,
+    snapshotTransactions,
+    accountBalances,
+    accountBalancesLoading,
+    cycleRange,
+  } = useFinance();
   const { hideValues } = usePreferences();
   const [goals, setGoals] = useState<FinancialGoal[]>([]);
   const [canEdit, setCanEdit] = useState(false);
@@ -191,12 +205,13 @@ export default function GoalsPage() {
         : [],
     [activeWorkspace?.id, goals, loadedWorkspaceId],
   );
+  const todayKey = getBahiaDateKey(new Date());
   const progresses = useMemo(
     () =>
       currentGoals.map((goal) =>
-        calculateFinancialGoalProgress(goal, getBahiaDateKey(new Date())),
+        calculateFinancialGoalProgress(goal, todayKey),
       ),
-    [currentGoals],
+    [currentGoals, todayKey],
   );
   const overview = useMemo(
     () => calculateFinancialGoalsOverview(progresses),
@@ -216,6 +231,47 @@ export default function GoalsPage() {
   const progressGoal = useMemo(
     () => currentGoals.find((goal) => goal.id === progressGoalId) || null,
     [currentGoals, progressGoalId],
+  );
+  const fundingAccounts = useMemo(
+    () =>
+      accountBalances.filter(
+        (account) => !account.archivedAt && account.type !== "investment",
+      ),
+    [accountBalances],
+  );
+  const currentAccountBalance = useMemo(
+    () => summarizeAccountBalances(fundingAccounts).total,
+    [fundingAccounts],
+  );
+  const financialPosition = useMemo(
+    () =>
+      calculateFinancialPosition(
+        snapshotTransactions,
+        todayKey,
+        cycleRange.to,
+        fundingAccounts.length ? currentAccountBalance : undefined,
+      ),
+    [
+      fundingAccounts.length,
+      currentAccountBalance,
+      cycleRange.to,
+      snapshotTransactions,
+      todayKey,
+    ],
+  );
+  const fundingCycleTotals = useMemo(
+    () => calculateGoalFundingCycleTotals(snapshotTransactions, cycleRange),
+    [cycleRange, snapshotTransactions],
+  );
+  const fundingGuidance = useMemo(
+    () =>
+      calculateGoalFundingGuidance(progresses, {
+        todayKey,
+        availableBalanceCents: Math.round(financialPosition.availableBalance * 100),
+        projectedBalanceCents: Math.round(financialPosition.projectedBalance * 100),
+        cycleMarginCents: fundingCycleTotals.marginCents,
+      }),
+    [financialPosition, fundingCycleTotals.marginCents, progresses, todayKey],
   );
   const effectiveCanEdit =
     canEdit && Boolean(activeWorkspace?.id) && loadedWorkspaceId === activeWorkspace?.id;
@@ -354,6 +410,12 @@ export default function GoalsPage() {
             <Summary icon={<AlertCircle size={18} />} label="Pedem atenção" value={String(overview.attention)} alert={overview.attention > 0} />
           </section>
 
+          <GoalFundingInsight
+            guidance={fundingGuidance}
+            loading={accountBalancesLoading}
+            displayMoney={displayMoney}
+          />
+
           <section>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -431,6 +493,12 @@ function GoalCard({
           )}
         </div>
 
+        {goal.description && (
+          <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-[#65738a]">
+            {goal.description}
+          </p>
+        )}
+
         <div className="mt-5 flex items-end justify-between gap-3">
           <div>
             <p className="text-2xl font-black tracking-tight text-[#102540]">{Math.round(progress.progressPercentage)}%</p>
@@ -460,6 +528,115 @@ function GoalCard({
         )}
       </div>
     </article>
+  );
+}
+
+function GoalFundingInsight({
+  guidance,
+  loading,
+  displayMoney,
+}: {
+  guidance: GoalFundingGuidance;
+  loading: boolean;
+  displayMoney: (cents: number) => string;
+}) {
+  const hasFundingGoals = guidance.monthlyNeedCents > 0;
+  const hasSuggestion = guidance.suggestedContributionCents > 0;
+  const projectionIsTight = guidance.projectedBalanceCents <= 0;
+
+  return (
+    <section className="app-card overflow-hidden border-[#cfdbf2]">
+      <div className="grid lg:grid-cols-[1.25fr_.95fr]">
+        <div className="p-5 sm:p-6">
+          <div className="flex items-start gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#eaf0ff] text-[#315fcf]">
+              <Sparkles size={20} />
+            </span>
+            <div>
+              <p className="app-kicker">Metas conectadas ao caixa</p>
+              <h2 className="mt-1 text-lg font-black text-[#102540]">
+                Planejamento com base nas movimentações
+              </h2>
+            </div>
+          </div>
+
+          {loading ? (
+            <p className="mt-5 text-sm text-[#748096]">Calculando uma margem segura para o ciclo…</p>
+          ) : !hasFundingGoals ? (
+            <p className="mt-5 max-w-2xl text-sm leading-6 text-[#65738a]">
+              Adicione um valor-alvo ou valores às etapas para comparar o ritmo da meta com o caixa do casal.
+            </p>
+          ) : hasSuggestion ? (
+            <div className="mt-5 rounded-2xl border border-[#cddaf5] bg-[#f5f8ff] p-4">
+              <p className="text-sm leading-6 text-[#46566d]">
+                Pelos lançamentos deste ciclo, vocês podem considerar direcionar até{" "}
+                <strong className="text-[#2854cf]">
+                  {displayMoney(guidance.suggestedContributionCents)}
+                </strong>{" "}
+                para <strong>{guidance.priorityGoal?.goalName || "as metas"}</strong> sem deixar a projeção negativa.
+              </p>
+              <p className="mt-2 text-xs leading-5 text-[#748096]">
+                Sugestão informativa: usa até 50% da sobra projetada do ciclo, limitada pelo ritmo mensal e pelo saldo projetado.
+              </p>
+            </div>
+          ) : (
+            <div className={`mt-5 rounded-2xl border p-4 ${projectionIsTight ? "border-[#f0d3cf] bg-[#fff8f6]" : "border-[#eadfbd] bg-[#fffbef]"}`}>
+              <p className="text-sm leading-6 text-[#536176]">
+                As metas pedem cerca de <strong>{displayMoney(guidance.monthlyNeedCents)}/mês</strong>, mas os compromissos cadastrados ainda não deixam uma margem conservadora neste ciclo. Revise despesas ou ajuste os prazos antes de direcionar dinheiro.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="border-t border-[#e1e7f0] bg-[#f8faff] p-5 sm:p-6 lg:border-l lg:border-t-0">
+          <div className="grid grid-cols-2 gap-3">
+            <FundingMetric
+              label="Saldo disponível"
+              value={displayMoney(guidance.availableBalanceCents)}
+            />
+            <FundingMetric
+              label="Após compromissos"
+              value={displayMoney(guidance.projectedBalanceCents)}
+              alert={guidance.projectedBalanceCents < 0}
+            />
+            <FundingMetric
+              label="Sobra do ciclo"
+              value={displayMoney(guidance.cycleMarginCents)}
+              alert={guidance.cycleMarginCents < 0}
+            />
+            <FundingMetric
+              label="Ritmo das metas"
+              value={`${displayMoney(guidance.monthlyNeedCents)}/mês`}
+            />
+          </div>
+          <Link
+            href="/dashboard/transactions"
+            className="mt-4 inline-flex items-center gap-2 text-sm font-extrabold text-[#315fcf] hover:underline"
+          >
+            Revisar movimentações <ArrowRight size={15} />
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FundingMetric({
+  label,
+  value,
+  alert = false,
+}: {
+  label: string;
+  value: string;
+  alert?: boolean;
+}) {
+  return (
+    <div className="rounded-xl border border-[#e0e6ef] bg-white p-3">
+      <p className="text-xs font-bold text-[#748096]">{label}</p>
+      <p className={`mt-1.5 text-sm font-black ${alert ? "text-[#b95045]" : "text-[#102540]"}`}>
+        {value}
+      </p>
+    </div>
   );
 }
 
