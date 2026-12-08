@@ -20,8 +20,9 @@ import {
   type WorkspaceParticipant,
 } from "@/contexts/workspace-context";
 import { getFinancialCategories } from "@/actions/category-actions";
+import { getFinancialGoals } from "@/actions/goal-actions";
 import { getRecurringTransactions } from "@/actions/finance-actions";
-import { getLocalDateKey } from "@/lib/finance/date";
+import { getBahiaDateKey, getLocalDateKey } from "@/lib/finance/date";
 import { moneyToCents } from "@/lib/finance/expense-splits";
 import { summarizeAccountBalances } from "@/lib/finance/account-balances";
 import { getRemainingRecurrenceMonths } from "@/lib/finance/transaction-records";
@@ -31,7 +32,16 @@ import {
   calculateFinanceOverview,
   filterAndSortTransactions,
 } from "@/lib/finance/transaction-calculations";
-import { calculatePeriodFinancialPosition } from "@/lib/finance/financial-position";
+import {
+  calculateFinancialPosition,
+  calculatePeriodFinancialPosition,
+} from "@/lib/finance/financial-position";
+import type { FinancialGoal } from "@/lib/finance/goal-types";
+import {
+  calculateFinancialGoalProgress,
+  calculateGoalFundingCycleTotals,
+  calculateGoalFundingGuidance,
+} from "@/lib/finance/goals";
 import {
   Transaction,
   TransactionFormData,
@@ -47,7 +57,10 @@ import {
   uniqueCategoryNames,
 } from "@/lib/finance/category-catalog";
 import type { FinancialCategory } from "@/lib/finance/category-types";
-import { FINANCIAL_CATEGORIES_CHANGED_EVENT } from "@/lib/finance/events";
+import {
+  FINANCIAL_CATEGORIES_CHANGED_EVENT,
+  FINANCIAL_GOALS_CHANGED_EVENT,
+} from "@/lib/finance/events";
 
 const DEFAULT_EXPENSE_CATEGORIES = buildFinancialCategoryCatalog([]);
 
@@ -100,6 +113,7 @@ export default function TransactionsPage() {
     DEFAULT_EXPENSE_CATEGORIES,
   );
   const [categoryWorkspaceId, setCategoryWorkspaceId] = useState<string>();
+  const [financialGoals, setFinancialGoals] = useState<FinancialGoal[]>([]);
   const activeCategoryCatalog =
     categoryWorkspaceId === activeWorkspace?.id
       ? categoryCatalog
@@ -213,6 +227,30 @@ export default function TransactionsPage() {
       active = false;
     };
   }, [activeWorkspace?.id, categoryRefreshKey]);
+
+  const loadFinancialGoals = useCallback(async () => {
+    const workspaceId = activeWorkspace?.id;
+    if (!workspaceId) {
+      setFinancialGoals([]);
+      return;
+    }
+    let result = await getFinancialGoals(workspaceId);
+    if (!result.success && result.error === "workspace_changed") {
+      await new Promise((resolve) => window.setTimeout(resolve, 300));
+      result = await getFinancialGoals(workspaceId);
+    }
+    if (result.success) setFinancialGoals(result.goals);
+  }, [activeWorkspace?.id]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadFinancialGoals(), 0);
+    const refreshGoals = () => void loadFinancialGoals();
+    window.addEventListener(FINANCIAL_GOALS_CHANGED_EVENT, refreshGoals);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(FINANCIAL_GOALS_CHANGED_EVENT, refreshGoals);
+    };
+  }, [loadFinancialGoals]);
 
   const handleAuthError = (response: unknown) => {
     if (
@@ -684,6 +722,14 @@ export default function TransactionsPage() {
     () => summarizeAccountBalances(activeAccounts).total,
     [activeAccounts],
   );
+  const goalFundingAccounts = useMemo(
+    () => activeAccounts.filter((account) => account.type !== "investment"),
+    [activeAccounts],
+  );
+  const goalFundingAccountBalance = useMemo(
+    () => summarizeAccountBalances(goalFundingAccounts).total,
+    [goalFundingAccounts],
+  );
   const financialPosition = useMemo(
     () =>
       calculatePeriodFinancialPosition(
@@ -709,6 +755,44 @@ export default function TransactionsPage() {
       uiDateRange.from,
       uiDateRange.to,
     ],
+  );
+  const goalTodayKey = getBahiaDateKey(new Date());
+  const goalFinancialPosition = useMemo(
+    () =>
+      calculateFinancialPosition(
+        snapshotTransactions,
+        goalTodayKey,
+        cycleRange.to,
+        goalFundingAccounts.length ? goalFundingAccountBalance : undefined,
+      ),
+    [
+      goalFundingAccountBalance,
+      goalFundingAccounts.length,
+      cycleRange.to,
+      goalTodayKey,
+      snapshotTransactions,
+    ],
+  );
+  const goalProgresses = useMemo(
+    () =>
+      financialGoals.map((goal) =>
+        calculateFinancialGoalProgress(goal, goalTodayKey),
+      ),
+    [financialGoals, goalTodayKey],
+  );
+  const goalCycleTotals = useMemo(
+    () => calculateGoalFundingCycleTotals(snapshotTransactions, cycleRange),
+    [cycleRange, snapshotTransactions],
+  );
+  const goalFundingGuidance = useMemo(
+    () =>
+      calculateGoalFundingGuidance(goalProgresses, {
+        todayKey: goalTodayKey,
+        availableBalanceCents: Math.round(goalFinancialPosition.availableBalance * 100),
+        projectedBalanceCents: Math.round(goalFinancialPosition.projectedBalance * 100),
+        cycleMarginCents: goalCycleTotals.marginCents,
+      }),
+    [goalCycleTotals.marginCents, goalFinancialPosition, goalProgresses, goalTodayKey],
   );
   const selectedInvestment =
     investmentOptions.find((item) => item.id === selectedInvestmentId) ||
@@ -985,6 +1069,8 @@ export default function TransactionsPage() {
                   formData={formData}
                   participants={participants}
                   isEditing={isEditing}
+                  goalFundingGuidance={goalFundingGuidance}
+                  hideValues={hideValues}
                   onFormDataChange={setFormData}
                   onCancelEdit={() => setIsEditing(false)}
                   onSubmit={handleSaveWrapper}
