@@ -45,12 +45,6 @@ const KIND_OPTIONS: Array<{
     description: "Transforme um plano grande em passos claros.",
     icon: <ListChecks size={19} />,
   },
-  {
-    value: "consistency",
-    label: "Criar constância",
-    description: "Conte hábitos como cozinhar ou evitar delivery.",
-    icon: <Repeat2 size={19} />,
-  },
 ];
 
 const ACCENTS: Array<{ value: FinancialGoalAccent; color: string; label: string }> = [
@@ -164,7 +158,7 @@ export function GoalFormPanel({
           <legend className="text-sm font-extrabold text-[#46566d]">
             Como essa meta funciona?
           </legend>
-          <div className="mt-3 grid gap-3 lg:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {KIND_OPTIONS.map((option) => (
               <button
                 key={option.value}
