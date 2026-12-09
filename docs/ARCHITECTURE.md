@@ -202,8 +202,9 @@ arquivamento, restauração e exclusão na auditoria. Excluir um orçamento remo
 somente o limite e não altera movimentações ou saldos. A listagem é limitada a 48 documentos e
 não relê movimentações.
 
-As metas ficam isoladas por espaço e suportam três formatos: valor-alvo, plano por
-etapas e desafio de constância. Metas podem ser do casal ou individuais e sempre
+As metas ficam isoladas por espaço e permitem criar dois formatos: valor-alvo e
+plano por etapas. Registros antigos de desafio de constância continuam compatíveis
+para preservar o histórico existente. Metas podem ser do casal ou individuais e sempre
 possuem uma pessoa responsável pelo acompanhamento. O progresso de valor é
 declarativo e produz somente um plano mensal; etapas usam checklist e desafios
 usam contagem. Nenhum desses formatos reserva dinheiro, cria saldo, receita,

@@ -65,7 +65,7 @@ export function answerWithoutAI(question: string, transactions: Transaction[], g
     if (context.goalSummaries?.length) {
       return `${context.goalSummaries.join("\n")}\nAbra Metas para atualizar o progresso ou criar um novo plano.`;
     }
-    if (!goals.length) return "Ainda não há metas cadastradas neste espaço. Abra a tela Metas para criar um plano de valor, etapas ou constância.";
+    if (!goals.length) return "Ainda não há metas cadastradas neste espaço. Abra a tela Metas para criar um plano de valor ou etapas.";
     return goals.map((goal) => { const remaining = Math.max(goal.targetAmount - goal.currentAmount, 0); return `${goal.name}: ${money(goal.currentAmount)} de ${money(goal.targetAmount)} (${Math.min(100, goal.currentAmount / goal.targetAmount * 100).toFixed(0)}%). Falta ${money(remaining)}; separe aproximadamente ${money(remaining / monthsUntil(goal.targetDate, today))} por mês.`; }).join("\n");
   }
   const namedSearch = extractNamedSearch(text);

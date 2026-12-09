@@ -716,13 +716,12 @@ function EmptyGoals({ canEdit, onCreate }: { canEdit: boolean; onCreate: () => v
         <div className="p-7 sm:p-10">
           <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#eef3ff] text-[#3767e8]"><Target size={26} /></span>
           <h2 className="mt-5 text-2xl font-black text-[#102540]">Qual é a próxima conquista?</h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-[#65738a]">Crie uma meta de valor, divida um plano em etapas ou transforme uma mudança de hábito em desafio.</p>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-[#65738a]">Crie uma meta de valor ou divida um plano em etapas para acompanhar cada conquista.</p>
           {canEdit && <Button onClick={onCreate} className="mt-6 bg-[#3767e8] text-white hover:bg-[#2854cf]"><Plus size={17} className="mr-2" /> Criar primeira meta</Button>}
         </div>
-        <div className="grid gap-3 bg-[#f6f8fc] p-6 sm:grid-cols-3 lg:grid-cols-1">
+        <div className="grid gap-3 bg-[#f6f8fc] p-6 sm:grid-cols-2 lg:grid-cols-1">
           <EmptyType icon={<Coins size={18} />} title="Juntar um valor" copy="Plano mensal automático" />
           <EmptyType icon={<ListChecks size={18} />} title="Concluir etapas" copy="Checklist da conquista" />
-          <EmptyType icon={<Repeat2 size={18} />} title="Criar constância" copy="Contagem simples e motivadora" />
         </div>
       </div>
     </section>
